@@ -22,7 +22,7 @@ Rispondi sempre in italiano, breve.
 
 ## Stile SCL (obbligatorio)
 Rispetta `standard/requisiti_programmazione.md` (Req. 1 struttura debuggabile, Req. 2 mai leggere la Q di un timer nel suo IN).
-Riferimento di stile: `FB_PortaSicurezza.scl` (agente protezioni, in `lib/`).
+Riferimento di stile: `lib/protezioni/FB_PortaSicurezza.scl`.
 - `{ S7_Optimized_Access := 'TRUE' }`, `TITLE`, `VERSION`, commenti iniziali `STATO -> STATO : condizione`.
 - Sezioni: Timer → (logiche ausiliarie) → (Allarmi) → Sequenza (`CASE #Stato OF`, stati `VAR CONSTANT`, `ELSE` a riposo) → Uscite (solo in fondo, funzione dello stato).
 - Tempi come `VAR_INPUT` con default. Nomi italiani PascalCase, commento breve su ogni variabile.
