@@ -1,0 +1,95 @@
+FUNCTION_BLOCK "FB_LivelloNastro"
+TITLE = Livello minimo/massimo occupazione nastro con isteresi
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+//SOTTO_MIN   -> RIEMPIMENTO : manca FcMin (subito), oppure FcMin occupata per T_OccMin e c'e' FcMax
+//SOTTO_MIN   -> SVUOTAMENTO : FcMin occupata per T_OccMin e manca FcMax
+//RIEMPIMENTO -> SOTTO_MIN   : FcMin libera per T_LibMin
+//RIEMPIMENTO -> PIENO       : FcMax occupata per T_OccMax
+//SVUOTAMENTO -> SOTTO_MIN   : FcMin libera per T_LibMin
+//SVUOTAMENTO -> PIENO       : FcMax occupata per T_OccMax
+//PIENO       -> SVUOTAMENTO : FcMax libera per T_LibMax e c'e' FcMin
+//PIENO       -> RIEMPIMENTO : FcMax libera per T_LibMax e manca FcMin
+//I tempi contano solo con Marcia. Fotocellule: 1 = occupata.
+//OkRiempimento = 1 da sotto il minimo fino al massimo; OkSvuotamento = NOT OkRiempimento.
+   VAR_INPUT
+      Marcia : Bool;   // Motore nastro in marcia
+      FcMin : Bool;   // Fotocellula minimo: 1 = occupata
+      FcMax : Bool;   // Fotocellula massimo: 1 = occupata
+      HasFcMin : Bool := TRUE;   // Fotocellula minimo presente
+      HasFcMax : Bool := TRUE;   // Fotocellula massimo presente
+      T_OccMin : Time := T#2S;   // FcMin occupata per questo tempo = minimo raggiunto
+      T_LibMin : Time := T#2S;   // FcMin libera per questo tempo = sotto minimo
+      T_OccMax : Time := T#2S;   // FcMax occupata per questo tempo = pieno
+      T_LibMax : Time := T#2S;   // FcMax libera per questo tempo = non piu' pieno
+   END_VAR
+
+   VAR_OUTPUT
+      Minimo : Bool;   // Occupazione almeno al minimo
+      Massimo : Bool;   // Nastro pieno
+      OkRiempimento : Bool;   // Riempire: da sotto minimo fino al massimo
+      OkSvuotamento : Bool;   // Svuotare: dal massimo fino a sotto minimo
+   END_VAR
+
+   VAR
+      Stato : Int;   // Stato livello
+      tonOccMin {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      tonLibMin {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      tonOccMax {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      tonLibMax {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+   END_VAR
+
+   VAR CONSTANT
+      ST_SOTTO_MIN : Int := 0;
+      ST_RIEMPIMENTO : Int := 1;
+      ST_SVUOTAMENTO : Int := 2;
+      ST_PIENO : Int := 3;
+   END_VAR
+
+
+BEGIN
+	// --- Timer
+	#tonOccMin(IN := #FcMin AND #Marcia AND #Stato = #ST_SOTTO_MIN, PT := #T_OccMin);
+	#tonLibMin(IN := NOT #FcMin AND #Marcia AND (#Stato = #ST_RIEMPIMENTO OR #Stato = #ST_SVUOTAMENTO), PT := #T_LibMin);
+	#tonOccMax(IN := #FcMax AND #Marcia AND (#Stato = #ST_RIEMPIMENTO OR #Stato = #ST_SVUOTAMENTO), PT := #T_OccMax);
+	#tonLibMax(IN := NOT #FcMax AND #Marcia AND #Stato = #ST_PIENO, PT := #T_LibMax);
+
+	// --- Sequenza
+	CASE #Stato OF
+	    #ST_SOTTO_MIN:
+	        IF NOT #HasFcMin THEN
+	            #Stato := #ST_RIEMPIMENTO;
+	        ELSIF #tonOccMin.Q AND #HasFcMax THEN
+	            #Stato := #ST_RIEMPIMENTO;
+	        ELSIF #tonOccMin.Q THEN
+	            #Stato := #ST_SVUOTAMENTO;
+	        END_IF;
+	    #ST_RIEMPIMENTO:
+	        IF #HasFcMin AND #tonLibMin.Q THEN
+	            #Stato := #ST_SOTTO_MIN;
+	        ELSIF #HasFcMax AND #tonOccMax.Q THEN
+	            #Stato := #ST_PIENO;
+	        END_IF;
+	    #ST_SVUOTAMENTO:
+	        IF #HasFcMin AND #tonLibMin.Q THEN
+	            #Stato := #ST_SOTTO_MIN;
+	        ELSIF #HasFcMax AND #tonOccMax.Q THEN
+	            #Stato := #ST_PIENO;
+	        END_IF;
+	    #ST_PIENO:
+	        IF #tonLibMax.Q AND #HasFcMin THEN
+	            #Stato := #ST_SVUOTAMENTO;
+	        ELSIF #tonLibMax.Q THEN
+	            #Stato := #ST_RIEMPIMENTO;
+	        END_IF;
+	    ELSE
+	        #Stato := #ST_SOTTO_MIN;
+	END_CASE;
+
+	// --- Uscite
+	#Minimo := #HasFcMin AND #Stato <> #ST_SOTTO_MIN;
+	#Massimo := #HasFcMax AND #Stato = #ST_PIENO;
+	#OkRiempimento := #Stato = #ST_SOTTO_MIN OR #Stato = #ST_RIEMPIMENTO;
+	#OkSvuotamento := NOT #OkRiempimento;
+
+END_FUNCTION_BLOCK
