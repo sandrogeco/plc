@@ -1,0 +1,116 @@
+FUNCTION_BLOCK "FB_PortaSicurezza"
+TITLE = Porta di sicurezza con comando apertura
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.4
+//RIPOSO       -> PORTA_APERTA : porta aperta fisicamente
+//RIPOSO       -> RICHIESTA    : pulsante Richiesta premuto, nessun allarme (spia lampeggia)
+//RICHIESTA    -> ATTESA_OK    : pulsante premuto per T_Richiesta (spia lampeggia)
+//RICHIESTA    -> RIPOSO       : pulsante rilasciato prima di T_Richiesta
+//ATTESA_OK    -> COMANDO      : arriva OkApertura (spia fissa)
+//COMANDO      -> PORTA_APERTA : porta aperta fisicamente
+//COMANDO      -> RIPOSO       : T_Timeout senza apertura porta, o AllarmeFeedback
+//PORTA_APERTA -> RIPOSO       : porta richiusa
+//Spia fissa in COMANDO e PORTA_APERTA.
+//AllarmeFeedback: Feedback diverso da Comando per T_Feedback (manca o resta presente), fino a Reset.
+   VAR_INPUT
+      Richiesta : Bool;   // Pulsante richiesta apertura
+      OkApertura : Bool;   // Consenso apertura
+      PortaChiusa : Bool;   // Stato porta: 1 = chiusa
+      Feedback : Bool;   // Stato comando elettromagnete: 1 = comandato
+      Reset : Bool;   // Reset allarme
+      T_Richiesta : Time := T#1S;   // Tempo pressione pulsante
+      T_Timeout : Time := T#30S;   // Tempo max comando senza apertura porta
+      T_Feedback : Time := T#1S;   // Tempo max discordanza feedback/comando
+      T_Lampeggio : Time := T#500MS;   // Semiperiodo lampeggio spia
+   END_VAR
+
+   VAR_OUTPUT
+      Comando : Bool;   // Comando elettromagnete (apertura)
+      Spia : Bool;   // Spia luminosa
+      AllarmeFeedback : Bool;   // Feedback elettromagnete diverso dal comando
+   END_VAR
+
+   VAR
+      Stato : Int;   // Stato sequenza
+      Lamp : Bool;   // Onda quadra lampeggio
+      LampRiavvio : Bool;   // Riavvio timer lampeggio (Q del ciclo precedente)
+      tonRichiesta {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      tonTimeout {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      tonFeedback {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      tonLamp {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+   END_VAR
+
+   VAR_TEMP
+      Lampeggia : Bool;   // Spia in lampeggio
+   END_VAR
+
+   VAR CONSTANT
+      ST_RIPOSO : Int := 0;
+      ST_RICHIESTA : Int := 1;
+      ST_ATTESA_OK : Int := 2;
+      ST_COMANDO : Int := 3;
+      ST_PORTA_APERTA : Int := 4;
+   END_VAR
+
+
+BEGIN
+	// --- Timer
+	#tonRichiesta(IN := #Stato = #ST_RICHIESTA, PT := #T_Richiesta);
+	#tonTimeout(IN := #Stato = #ST_COMANDO, PT := #T_Timeout);
+	#tonFeedback(IN := #Feedback XOR (#Stato = #ST_COMANDO), PT := #T_Feedback);
+
+	// --- Lampeggio (parte acceso)
+	#Lampeggia := #Stato = #ST_RICHIESTA OR #Stato = #ST_ATTESA_OK;
+	#tonLamp(IN := #Lampeggia AND NOT #LampRiavvio, PT := #T_Lampeggio);
+	#LampRiavvio := #tonLamp.Q;
+	IF NOT #Lampeggia THEN
+	    #Lamp := TRUE;
+	ELSIF #tonLamp.Q THEN
+	    #Lamp := NOT #Lamp;
+	END_IF;
+
+	// --- Allarme
+	IF #Reset THEN
+	    #AllarmeFeedback := FALSE;
+	END_IF;
+	IF #tonFeedback.Q THEN
+	    #AllarmeFeedback := TRUE;
+	END_IF;
+
+	// --- Sequenza
+	CASE #Stato OF
+	    #ST_RIPOSO:
+	        IF NOT #PortaChiusa THEN
+	            #Stato := #ST_PORTA_APERTA;
+	        ELSIF #Richiesta AND NOT #AllarmeFeedback THEN
+	            #Stato := #ST_RICHIESTA;
+	        END_IF;
+	    #ST_RICHIESTA:
+	        IF #tonRichiesta.Q THEN
+	            #Stato := #ST_ATTESA_OK;
+	        ELSIF NOT #Richiesta THEN
+	            #Stato := #ST_RIPOSO;
+	        END_IF;
+	    #ST_ATTESA_OK:
+	        IF #OkApertura THEN
+	            #Stato := #ST_COMANDO;
+	        END_IF;
+	    #ST_COMANDO:
+	        IF NOT #PortaChiusa THEN
+	            #Stato := #ST_PORTA_APERTA;
+	        ELSIF #tonTimeout.Q OR #AllarmeFeedback THEN
+	            #Stato := #ST_RIPOSO;
+	        END_IF;
+	    #ST_PORTA_APERTA:
+	        IF #PortaChiusa THEN
+	            #Stato := #ST_RIPOSO;
+	        END_IF;
+	    ELSE
+	        #Stato := #ST_RIPOSO;
+	END_CASE;
+
+	// --- Uscite
+	#Comando := #Stato = #ST_COMANDO;
+	#Spia := #Stato = #ST_COMANDO OR #Stato = #ST_PORTA_APERTA OR (#Lampeggia AND #Lamp);
+
+END_FUNCTION_BLOCK
