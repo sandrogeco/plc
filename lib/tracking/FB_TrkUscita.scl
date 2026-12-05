@@ -1,0 +1,80 @@
+FUNCTION_BLOCK "FB_TrkUscita"
+TITLE = Tracking flaconi - uscita / punto di scarto
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+//Unica istanza per linea, a valle di tutte le stazioni. Unico FB che fa avanzare Trk.Testa.
+//Il flacone Testa arriva quando PosNastro - PosIngresso >= Offset.
+//Arrivato e non InProva: impulso Uscito con esito (Buono / Scarto / NonTestato), libera il record e Testa avanza.
+//Arrivato ma ancora InProva: il record non si libera, Testa resta ferma (anche i flaconi dietro aspettano)
+//e AllarmeInProva fino a ResetAllarme; quando la prova finisce il flacone esce con il suo esito.
+//Non testato = non buono e non scarto: scartato se ScartaNonTestati.
+   VAR_INPUT
+      PosNastro : LReal;   // Quota attuale nastro [mm], crescente senza modulo
+      Offset : LReal;   // Distanza fotocellula ingresso -> punto di uscita/scarto [mm]
+      ScartaNonTestati : Bool := TRUE;   // Scarta i flaconi non testati
+      ResetAllarme : Bool;   // Reset allarme
+   END_VAR
+
+   VAR_OUTPUT
+      Uscito : Bool;   // Impulso (1 ciclo): flacone Testa al punto di uscita, esito valido
+      Buono : Bool;   // Con Uscito: flacone buono
+      Scarto : Bool;   // Con Uscito: flacone da scartare (scarto o non testato con ScartaNonTestati)
+      NonTestato : Bool;   // Con Uscito: flacone non buono e non scarto
+      AllarmeInProva : Bool;   // Flacone arrivato in uscita con prova ancora in corso
+   END_VAR
+
+   VAR_IN_OUT
+      Trk : "UDT_Tracking";   // Buffer di tracking della linea
+   END_VAR
+
+   VAR_TEMP
+      Arrivato : Bool;   // Flacone Testa al punto di uscita
+      InProva : Bool;   // Flacone Testa ancora in prova
+      Esce : Bool;   // Flacone Testa esce in questo ciclo
+      EsBuono : Bool;   // Esito buono del flacone Testa
+      EsScarto : Bool;   // Esito scarto del flacone Testa
+      EsNonTestato : Bool;   // Flacone Testa non testato
+   END_VAR
+
+   VAR CONSTANT
+      N : Int := 64;   // Dimensione buffer (= Array[0..63] in UDT_Tracking)
+   END_VAR
+
+
+BEGIN
+	// --- Flacone Testa al punto di uscita
+	#Arrivato := FALSE;
+	#InProva := FALSE;
+	IF #Trk.Testa <> #Trk.Coda THEN
+	    #Arrivato := #PosNastro - #Trk.Flaconi[#Trk.Testa].PosIngresso >= #Offset;
+	    #InProva := #Trk.Flaconi[#Trk.Testa].InProva;
+	END_IF;
+	#Esce := #Arrivato AND NOT #InProva;
+
+	// --- Allarme
+	IF #ResetAllarme THEN
+	    #AllarmeInProva := FALSE;
+	END_IF;
+	IF #Arrivato AND #InProva THEN
+	    #AllarmeInProva := TRUE;
+	END_IF;
+
+	// --- Esito e liberazione record
+	#EsBuono := FALSE;
+	#EsScarto := FALSE;
+	#EsNonTestato := FALSE;
+	IF #Esce THEN
+	    #EsBuono := #Trk.Flaconi[#Trk.Testa].Flacone_Buono AND NOT #Trk.Flaconi[#Trk.Testa].Flacone_da_scartare;
+	    #EsNonTestato := NOT #Trk.Flaconi[#Trk.Testa].Flacone_Buono AND NOT #Trk.Flaconi[#Trk.Testa].Flacone_da_scartare;
+	    #EsScarto := #Trk.Flaconi[#Trk.Testa].Flacone_da_scartare OR (#EsNonTestato AND #ScartaNonTestati);
+	    #Trk.Flaconi[#Trk.Testa].Flacone_presente := FALSE;
+	    #Trk.Testa := (#Trk.Testa + 1) MOD #N;
+	END_IF;
+
+	// --- Uscite
+	#Uscito := #Esce;
+	#Buono := #EsBuono;
+	#Scarto := #EsScarto;
+	#NonTestato := #EsNonTestato;
+
+END_FUNCTION_BLOCK

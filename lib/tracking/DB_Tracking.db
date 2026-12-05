@@ -1,0 +1,9 @@
+DATA_BLOCK "DB_Tracking"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+NON_RETAIN
+"UDT_Tracking"
+
+BEGIN
+
+END_DATA_BLOCK
