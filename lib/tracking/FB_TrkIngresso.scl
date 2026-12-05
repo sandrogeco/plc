@@ -1,0 +1,90 @@
+FUNCTION_BLOCK "FB_TrkIngresso"
+TITLE = Tracking flaconi - fotocellula di ingresso
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+//Fronte di salita Fotocellula: scrive un nuovo record in Trk.Flaconi[Coda] con la quota di ingresso e fa avanzare Coda.
+//Quota: QuotaCattura se HasCattura (MC_MeasuringInput / capture HSC), altrimenti PosNastro attuale.
+//Buffer pieno ((Coda+1) MOD N = Testa): il flacone non viene registrato, AllarmeBufferPieno fino a ResetBuffer.
+//ResetBuffer (fronte): svuota il buffer (Coda = Testa = 0) e incrementa Generazione, cosi le stazioni si riallineano.
+   VAR_INPUT
+      Fotocellula : Bool;   // Fotocellula ingresso: 1 = flacone presente
+      PosNastro : LReal;   // Quota attuale nastro [mm], crescente senza modulo
+      QuotaCattura : LReal;   // Quota catturata in hardware sul fronte della fotocellula [mm]
+      HasCattura : Bool := FALSE;   // Usa QuotaCattura invece di PosNastro
+      ResetBuffer : Bool;   // Reset buffer e allarme
+   END_VAR
+
+   VAR_OUTPUT
+      NumFlaconi : Int;   // Flaconi registrati sul nastro (tra Testa e Coda)
+      AllarmeBufferPieno : Bool;   // Flacone non registrato per buffer pieno
+   END_VAR
+
+   VAR_IN_OUT
+      Trk : "UDT_Tracking";   // Buffer di tracking della linea
+   END_VAR
+
+   VAR
+      FotocellulaPrec : Bool;   // Fotocellula del ciclo precedente
+      ResetBufferPrec : Bool;   // ResetBuffer del ciclo precedente
+   END_VAR
+
+   VAR_TEMP
+      Fronte : Bool;   // Fronte di salita fotocellula
+      Prossima : Int;   // Coda dopo inserimento
+      Pieno : Bool;   // Buffer pieno
+      Quota : LReal;   // Quota di ingresso del flacone
+   END_VAR
+
+   VAR CONSTANT
+      N : Int := 64;   // Dimensione buffer (= Array[0..63] in UDT_Tracking)
+   END_VAR
+
+
+BEGIN
+	// --- Fronti
+	#Fronte := #Fotocellula AND NOT #FotocellulaPrec;
+	#FotocellulaPrec := #Fotocellula;
+
+	// --- Reset buffer
+	IF #ResetBuffer AND NOT #ResetBufferPrec THEN
+	    #Trk.Coda := 0;
+	    #Trk.Testa := 0;
+	    #Trk.Generazione := (#Trk.Generazione + 1) MOD 1000;
+	END_IF;
+	#ResetBufferPrec := #ResetBuffer;
+
+	// --- Buffer pieno
+	#Prossima := (#Trk.Coda + 1) MOD #N;
+	#Pieno := #Prossima = #Trk.Testa;
+
+	// --- Allarme
+	IF #ResetBuffer THEN
+	    #AllarmeBufferPieno := FALSE;
+	END_IF;
+	IF #Fronte AND #Pieno THEN
+	    #AllarmeBufferPieno := TRUE;
+	END_IF;
+
+	// --- Quota di ingresso
+	IF #HasCattura THEN
+	    #Quota := #QuotaCattura;
+	ELSE
+	    #Quota := #PosNastro;
+	END_IF;
+
+	// --- Inserimento nuovo flacone
+	IF #Fronte AND NOT #Pieno THEN
+	    #Trk.Flaconi[#Trk.Coda].Flacone_presente := TRUE;
+	    #Trk.Flaconi[#Trk.Coda].Max_press_ragg := 0;
+	    #Trk.Flaconi[#Trk.Coda].Min_Press_Fine_Prova := 0;
+	    #Trk.Flaconi[#Trk.Coda].Flacone_da_scartare := FALSE;
+	    #Trk.Flaconi[#Trk.Coda].InProva := FALSE;
+	    #Trk.Flaconi[#Trk.Coda].Flacone_Buono := FALSE;
+	    #Trk.Flaconi[#Trk.Coda].PosIngresso := #Quota;
+	    #Trk.Coda := #Prossima;
+	END_IF;
+
+	// --- Uscite
+	#NumFlaconi := (#Trk.Coda - #Trk.Testa + #N) MOD #N;
+
+END_FUNCTION_BLOCK
