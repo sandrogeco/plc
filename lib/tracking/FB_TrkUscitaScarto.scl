@@ -1,0 +1,124 @@
+FUNCTION_BLOCK "FB_TrkUscitaScarto"
+TITLE = Tracking flaconi - uscita con pistone di scarto
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+//Unica istanza per linea, a valle di tutte le stazioni, al posto di FB_TrkUscita. Unico FB che fa avanzare Trk.Testa.
+//Il flacone Testa arriva quando PosNastro - PosIngresso >= Offset.
+//Arrivato e non InProva: esce dal tracking (record liberato, Testa avanza, NumFlaconi scende).
+//  Da scartare (scarto, o non testato con ScartaNonTestati): se la stazione e Libera il pistone lo espelle,
+//  altrimenti passa e scatta AllarmeScartoMancato.
+//  Buono (o non testato senza ScartaNonTestati): passa, il pistone non si muove.
+//Arrivato ma ancora InProva: Testa ferma, AllarmeInProva (come FB_TrkUscita).
+//RIPOSO  -> FUORI   : flacone da scartare arrivato
+//FUORI   -> RIENTRO : T_Fuori scaduto (pistone comandato fuori)
+//RIENTRO -> RIPOSO  : T_Rientro scaduto (fine operazione, stazione di nuovo Libera)
+   VAR_INPUT
+      PosNastro : LReal;   // Quota attuale nastro [mm], crescente senza modulo
+      Offset : LReal;   // Distanza fotocellula ingresso -> pistone di scarto [mm]
+      ScartaNonTestati : Bool := TRUE;   // Scarta i flaconi non testati
+      T_Fuori : Time := T#300MS;   // Tempo pistone fuori
+      T_Rientro : Time := T#300MS;   // Tempo di rientro pistone (stazione non libera)
+      ResetAllarme : Bool;   // Reset allarmi
+   END_VAR
+
+   VAR_OUTPUT
+      Pistone : Bool;   // Comando pistone di scarto: 1 = fuori
+      Libera : Bool;   // Stazione libera (pistone a riposo e rientrato)
+      Uscito : Bool;   // Impulso (1 ciclo): flacone Testa uscito dal tracking
+      Scartato : Bool;   // Con Uscito: flacone espulso dal pistone
+      NonTestato : Bool;   // Con Uscito: flacone non buono e non scarto
+      AllarmeInProva : Bool;   // Flacone arrivato al pistone con prova ancora in corso
+      AllarmeScartoMancato : Bool;   // Flacone da scartare arrivato con pistone non libero
+   END_VAR
+
+   VAR_IN_OUT
+      Trk : "UDT_Tracking";   // Buffer di tracking della linea
+   END_VAR
+
+   VAR
+      Stato : Int;   // Stato sequenza pistone
+      tonFuori {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      tonRientro {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+   END_VAR
+
+   VAR_TEMP
+      Arrivato : Bool;   // Flacone Testa al pistone
+      InProva : Bool;   // Flacone Testa ancora in prova
+      Esce : Bool;   // Flacone Testa esce in questo ciclo
+      EsNonTestato : Bool;   // Flacone Testa non testato
+      DaScartare : Bool;   // Flacone Testa da scartare
+      Espelli : Bool;   // Flacone Testa da espellere ora (pistone libero)
+   END_VAR
+
+   VAR CONSTANT
+      N : Int := 64;   // Dimensione buffer (= Array[0..63] in UDT_Tracking)
+      ST_RIPOSO : Int := 0;
+      ST_FUORI : Int := 1;
+      ST_RIENTRO : Int := 2;
+   END_VAR
+
+
+BEGIN
+	// --- Timer
+	#tonFuori(IN := #Stato = #ST_FUORI, PT := #T_Fuori);
+	#tonRientro(IN := #Stato = #ST_RIENTRO, PT := #T_Rientro);
+
+	// --- Flacone Testa al pistone
+	#Arrivato := FALSE;
+	#InProva := FALSE;
+	IF #Trk.Testa <> #Trk.Coda THEN
+	    #Arrivato := #PosNastro - #Trk.Flaconi[#Trk.Testa].PosIngresso >= #Offset;
+	    #InProva := #Trk.Flaconi[#Trk.Testa].InProva;
+	END_IF;
+	#Esce := #Arrivato AND NOT #InProva;
+
+	// --- Esito, aggiornamento record e avanzamento Testa
+	#EsNonTestato := FALSE;
+	#DaScartare := FALSE;
+	IF #Esce THEN
+	    #EsNonTestato := NOT #Trk.Flaconi[#Trk.Testa].Flacone_Buono AND NOT #Trk.Flaconi[#Trk.Testa].Flacone_da_scartare;
+	    #DaScartare := #Trk.Flaconi[#Trk.Testa].Flacone_da_scartare OR (#EsNonTestato AND #ScartaNonTestati);
+	    #Trk.Flaconi[#Trk.Testa].Flacone_da_scartare := #DaScartare;
+	    #Trk.Flaconi[#Trk.Testa].Flacone_presente := FALSE;
+	    #Trk.Testa := (#Trk.Testa + 1) MOD #N;
+	END_IF;
+	#Espelli := #DaScartare AND #Stato = #ST_RIPOSO;
+
+	// --- Allarmi
+	IF #ResetAllarme THEN
+	    #AllarmeInProva := FALSE;
+	    #AllarmeScartoMancato := FALSE;
+	END_IF;
+	IF #Arrivato AND #InProva THEN
+	    #AllarmeInProva := TRUE;
+	END_IF;
+	IF #DaScartare AND NOT #Espelli THEN
+	    #AllarmeScartoMancato := TRUE;
+	END_IF;
+
+	// --- Sequenza pistone
+	CASE #Stato OF
+	    #ST_RIPOSO:
+	        IF #Espelli THEN
+	            #Stato := #ST_FUORI;
+	        END_IF;
+	    #ST_FUORI:
+	        IF #tonFuori.Q THEN
+	            #Stato := #ST_RIENTRO;
+	        END_IF;
+	    #ST_RIENTRO:
+	        IF #tonRientro.Q THEN
+	            #Stato := #ST_RIPOSO;
+	        END_IF;
+	    ELSE
+	        #Stato := #ST_RIPOSO;
+	END_CASE;
+
+	// --- Uscite
+	#Pistone := #Stato = #ST_FUORI;
+	#Libera := #Stato = #ST_RIPOSO;
+	#Uscito := #Esce;
+	#Scartato := #Espelli;
+	#NonTestato := #EsNonTestato;
+
+END_FUNCTION_BLOCK

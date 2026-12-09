@@ -41,3 +41,13 @@
                ResetAllarme := "Reset_Tracking",
                Trk := "DB_Tracking");
 // es.: "Soffio_Scarto" comandato da "DB_TrkUscita".Scarto (impulso: allungarlo con un TP)
+
+// --- In alternativa a DB_TrkUscita: uscita con pistone di scarto (mai tutte e due sullo stesso buffer)
+// "DB_TrkScarto"(PosNastro := "Asse_Nastro".ActualPosition,
+//                Offset := 2500.0,
+//                ScartaNonTestati := TRUE,
+//                T_Fuori := T#300MS,
+//                T_Rientro := T#300MS,
+//                ResetAllarme := "Reset_Tracking",
+//                Trk := "DB_Tracking");
+// "Pistone_Scarto" := "DB_TrkScarto".Pistone;

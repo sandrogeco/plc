@@ -13,7 +13,7 @@ Libreria e standard per la programmazione PLC Siemens (TIA Portal, SCL, S7-1200)
 - [`standard/requisiti_programmazione.md`](standard/requisiti_programmazione.md) – Req. 1 struttura FB banalmente debuggabile, Req. 2 mai leggere la Q di un timer nel suo IN.
 - [`agenti/protezioni.md`](agenti/protezioni.md) – agente per porte, carter, barriere. Da copiare in `.claude/agents/`.
 - [`lib/protezioni/FB_PortaSicurezza`](lib/protezioni/FB_PortaSicurezza.md) v0.4 – porta di sicurezza con comando apertura, collaudata in campo.
-- [`lib/tracking/`](lib/tracking/Tracking_Flaconi.md) v0.2 – tracking flaconi su nastro con encoder: fotocellula di ingresso, wrapper di stazione generico, uscita/scarto. Primo funzionamento ok in TIA.
+- [`lib/tracking/`](lib/tracking/Tracking_Flaconi.md) v0.3 – tracking flaconi su nastro con encoder: fotocellula di ingresso, wrapper di stazione generico, uscita/scarto, uscita con pistone di scarto. Primo funzionamento ok in TIA.
 
 ## Import in TIA
 I file `.scl` si importano come sorgenti esterne (Sorgenti esterne → Aggiungi nuova sorgente esterna → Genera blocchi dalla sorgente).
