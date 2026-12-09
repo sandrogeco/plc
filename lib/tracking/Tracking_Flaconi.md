@@ -137,7 +137,8 @@ Uscita con pistone che espelle i flaconi da scartare. Si usa **al posto** di `FB
 | Tipo | Nome | Tipo dato | Default | Descrizione |
 |---|---|---|---|---|
 | IN | `PosNastro` | LReal | | Quota attuale nastro [mm] |
-| IN | `Offset` | LReal | | Distanza fotocellula → pistone [mm] (comprende l'eventuale anticipo) |
+| IN | `Offset` | LReal | | Distanza fotocellula → pistone [mm] |
+| IN | `Anticipo` | LReal | 0.0 | Correzione attivazione pistone [mm]: > 0 anticipo, < 0 ritardo. Arrivo quando distanza ≥ `Offset - Anticipo` |
 | IN | `ScartaNonTestati` | Bool | TRUE | Espelle anche i flaconi né buoni né scarto |
 | IN | `T_Fuori` | Time | T#300MS | Tempo pistone fuori |
 | IN | `T_Rientro` | Time | T#300MS | Tempo di rientro: fine operazione e stazione di nuovo libera |
@@ -188,4 +189,4 @@ Uscita con pistone che espelle i flaconi da scartare. Si usa **al posto** di `FB
 |---|---|
 | 0.1 | Prima stesura (04/12/2026) |
 | 0.2 | Errori di import TIA: `Fc` → `Fotocellula` (FC è parola chiave), `Reset` → `ResetBuffer` / `ResetAllarme`, tolti apostrofi dai commenti, tolto TITLE dagli UDT, ordine di import nel .md, record = UDT `Dati_Flacone` di sandro (04/12/2026) |
-| 0.3 | Aggiunto `FB_TrkUscitaScarto` v0.1, uscita con pistone di scarto (09/12/2026) |
+| 0.3 | Aggiunto `FB_TrkUscitaScarto` v0.1, uscita con pistone di scarto; v0.2 con ingresso `Anticipo` (09/12/2026) |

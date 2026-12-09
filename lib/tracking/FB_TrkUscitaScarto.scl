@@ -1,9 +1,9 @@
 FUNCTION_BLOCK "FB_TrkUscitaScarto"
 TITLE = Tracking flaconi - uscita con pistone di scarto
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.1
+VERSION : 0.2
 //Unica istanza per linea, a valle di tutte le stazioni, al posto di FB_TrkUscita. Unico FB che fa avanzare Trk.Testa.
-//Il flacone Testa arriva quando PosNastro - PosIngresso >= Offset.
+//Il flacone Testa arriva quando PosNastro - PosIngresso >= Offset - Anticipo (Anticipo > 0 prima, < 0 dopo).
 //Arrivato e non InProva: esce dal tracking (record liberato, Testa avanza, NumFlaconi scende).
 //  Da scartare (scarto, o non testato con ScartaNonTestati): se la stazione e Libera il pistone lo espelle,
 //  altrimenti passa e scatta AllarmeScartoMancato.
@@ -15,6 +15,7 @@ VERSION : 0.1
    VAR_INPUT
       PosNastro : LReal;   // Quota attuale nastro [mm], crescente senza modulo
       Offset : LReal;   // Distanza fotocellula ingresso -> pistone di scarto [mm]
+      Anticipo : LReal := 0.0;   // Correzione attivazione pistone [mm]: > 0 anticipo, < 0 ritardo
       ScartaNonTestati : Bool := TRUE;   // Scarta i flaconi non testati
       T_Fuori : Time := T#300MS;   // Tempo pistone fuori
       T_Rientro : Time := T#300MS;   // Tempo di rientro pistone (stazione non libera)
@@ -67,7 +68,7 @@ BEGIN
 	#Arrivato := FALSE;
 	#InProva := FALSE;
 	IF #Trk.Testa <> #Trk.Coda THEN
-	    #Arrivato := #PosNastro - #Trk.Flaconi[#Trk.Testa].PosIngresso >= #Offset;
+	    #Arrivato := #PosNastro - #Trk.Flaconi[#Trk.Testa].PosIngresso >= #Offset - #Anticipo;
 	    #InProva := #Trk.Flaconi[#Trk.Testa].InProva;
 	END_IF;
 	#Esce := #Arrivato AND NOT #InProva;
