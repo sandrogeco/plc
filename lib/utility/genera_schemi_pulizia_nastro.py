@@ -1,8 +1,8 @@
 import html, sys
 OUT = sys.argv[1] if len(sys.argv) > 1 else "./"
 COL = {0: "#eee", 1: "#fff3c4", 2: "#bcd7f5", 3: "#b9e3b0"}
-NAME = {0: "RIPOSO", 1: "ATTESA_CANCELLO", 2: "SVUOTAMENTO", 3: "PULITO"}
-VER = "v0.1"
+NAME = {0: "SPORCO", 1: "ATTESA_CANCELLO", 2: "SVUOTAMENTO", 3: "PULITO"}
+VER = "v0.2"
 
 def mk():
     s = []
@@ -21,22 +21,22 @@ A('<defs><marker id="a" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" m
 txt(20, 30, f"FB_PuliziaNastro {VER} – statechart", anchor="start", size=17, bold=True, c="#000")
 W, H = 220, 64
 B = {0: (60, 110), 1: (440, 110), 2: (820, 110), 3: (440, 330)}
-line(280, 142, 440, 142); txt(360, 132, "fronte salita Avvio")
+line(280, 142, 440, 142); txt(360, 132, "Pulisci")
 line(660, 142, 820, 142); txt(740, 122, "FtcIngresso libera"); txt(740, 165, "(fronte discesa, o subito", c="#666", size=11); txt(740, 180, "se già libera)", c="#666", size=11)
 line(930, 174, 660, 350); txt(830, 290, "FtcUscita libera per T_Pulizia", anchor="start"); txt(830, 305, "(un pezzo su FtcUscita riavvia il tempo)", anchor="start", c="#666", size=11)
-line(550, 330, 550, 174); txt(560, 255, "fronte salita Avvio", anchor="start")
-info = {0: "tutto a riposo, NastroOk=0",
+line(440, 362, 160, 174); txt(270, 300, "ResetPulito, o NastroPulito", anchor="end"); txt(270, 315, "messo a 0 da fuori", anchor="end")
+info = {0: "tutto a riposo, NastroPulito=0",
         1: "MarciaNastro=1, ApriUscita=1",
         2: "MarciaNastro=1, ApriUscita=1, ChiudiCancello=1",
-        3: "tutto a riposo, NastroOk=1"}
+        3: "tutto a riposo, NastroPulito=1"}
 for k, (x, y) in B.items():
     A(f'<rect x="{x}" y="{y}" width="{W}" height="{H}" rx="10" fill="{COL[k]}" stroke="#333" stroke-width="1.5"/>')
     txt(x + W / 2, y + 30, NAME[k], bold=True, size=13, c="#000"); txt(x + W / 2, y + 48, f"#Stato = {k}", c="#555", size=11)
     txt(x + W / 2, (y + H + 16) if k == 3 else (y - 10), info[k], c="#555", size=11)
-notes = ["Avvio conta solo sul fronte di salita; durante la pulizia è ignorato. NastroOk si resetta all'avvio e torna a 1 solo a pulizia finita (PULITO).",
-         "All'accensione (#Stato = 0) parte da RIPOSO con NastroOk = 0. Valore non previsto di #Stato: ramo ELSE del CASE → RIPOSO.",
-         "FtcIngresso e FtcUscita: 1 = pezzo presente. Senza FtcUscita (HasFtcUscita = FALSE) il nastro va per T_Pulizia fisso dalla chiusura del cancello.",
-         "Uscite solo in fondo: MarciaNastro = ApriUscita = Stato ATTESA_CANCELLO o SVUOTAMENTO; ChiudiCancello = Stato SVUOTAMENTO; NastroOk = Stato PULITO."]
+notes = ["All'accensione #Stato = 0 = SPORCO: la pulizia serve sempre. Pulisci avvia la pulizia solo da SPORCO (a livello: se resta a 1, riparte appena il nastro torna sporco).",
+         "NastroPulito è VAR_IN_OUT: l'FB lo scrive in fondo (= Stato PULITO). Metterlo a 0 da fuori equivale a ResetPulito; un 1 scritto da fuori viene ignorato.",
+         "FtcIngresso e FtcUscita: 1 = pezzo presente. Di solito FtcUscita manca (HasFtcUscita = FALSE): T_Pulizia fisso dalla chiusura del cancello.",
+         "Uscite solo in fondo: MarciaNastro = ApriUscita = Stato ATTESA_CANCELLO o SVUOTAMENTO; ChiudiCancello = Stato SVUOTAMENTO; NastroPulito = Stato PULITO."]
 for i, n in enumerate(notes): txt(20, 490 + i * 18, n, c="#555", anchor="start", size=11)
 A('</svg>')
 open(OUT + "statechart_pulizia_nastro.svg", "w").write("\n".join(s))
@@ -44,40 +44,42 @@ open(OUT + "statechart_pulizia_nastro.svg", "w").write("\n".join(s))
 # ---------- simulazione (stessa logica dell'FB)
 dt = 0.1; TE = 26.0; TP = 4.0
 def iv(t, ints): return any(a <= t < b for a, b in ints)
-AVVIO = [(1.0, 1.5), (5.0, 5.4), (17.0, 17.5)]
-FTCIN = [(0.0, 3.0), (18.5, 19.0)]
-FTCOUT = [(4.5, 5.0), (7.0, 7.8)]
+PULISCI = [(1.0, 1.5), (5.0, 5.4), (14.0, 14.5)]
+RESET = [(11.0, 11.4)]
+EST0 = [(22.0, 22.1)]          # NastroPulito messo a 0 da fuori
+FTCIN = [(0.0, 3.0), (15.5, 16.0)]
+FTCOUT = [(4.5, 5.0), (5.8, 6.4)]
 def sim(hasOut):
-    st = 0; tm = 0.0; mem = False; rows = []; t = 0.0
+    st = 0; tm = 0.0; np_ = False; rows = []; t = 0.0
     while t < TE:
-        av = iv(t, AVVIO); fi = iv(t, FTCIN); fo = iv(t, FTCOUT) and hasOut
-        # timer
+        pu = iv(t, PULISCI); rs = iv(t, RESET); fi = iv(t, FTCIN); fo = iv(t, FTCOUT) and hasOut
+        if iv(t, EST0): np_ = False
         tm = tm + dt if (st == 2 and not (hasOut and fo)) else 0.0
         q = tm >= TP - 1e-9
-        # fronte Avvio
-        fr = av and not mem; mem = av
-        # sequenza
-        if st in (0, 3):
-            if fr: st = 1
+        if st == 0:
+            if pu: st = 1
         elif st == 1:
             if not fi: st = 2
         elif st == 2:
             if q: st = 3
+        elif st == 3:
+            if rs or not np_: st = 0
         else:
             st = 0
-        rows.append(dict(t=t, av=av, fi=fi, fo=fo, st=st, mn=st in (1, 2), au=st in (1, 2), cc=st == 2, ok=st == 3))
+        np_ = st == 3
+        rows.append(dict(t=t, pu=pu, rs=rs, fi=fi, fo=fo, st=st, mn=st in (1, 2), au=st in (1, 2), cc=st == 2, ok=np_))
         t = round(t + dt, 6)
     return rows
-con = sim(True); senza = sim(False)
+con = sim(False); senza = sim(True)
 
 # ---------- timechart
 X0, X1 = 200, 1170; sc = (X1 - X0) / TE
 def X(t): return X0 + t * sc
 s, A = mk()
-rowsdef = [("Avvio", "IN", "av", "#1f5fbf", con), ("FtcIngresso", "IN", "fi", "#1f5fbf", con), ("FtcUscita", "IN", "fo", "#1f5fbf", con),
+rowsdef = [("Pulisci", "IN", "pu", "#1f5fbf", con), ("ResetPulito", "IN", "rs", "#1f5fbf", con), ("FtcIngresso", "IN", "fi", "#1f5fbf", con),
            ("Stato", "", "st", None, con), ("MarciaNastro", "OUT", "mn", "#c0392b", con), ("ApriUscita", "OUT", "au", "#c0392b", con),
-           ("ChiudiCancello", "OUT", "cc", "#c0392b", con), ("NastroOk", "OUT", "ok", "#c0392b", con),
-           ("Stato – senza FtcUscita", "", "st", None, senza), ("NastroOk – senza FtcUscita", "OUT", "ok", "#c0392b", senza)]
+           ("ChiudiCancello", "OUT", "cc", "#c0392b", con), ("NastroPulito", "IN_OUT", "ok", "#c0392b", con),
+           ("FtcUscita", "IN", "fo", "#1f5fbf", senza), ("Stato – con FtcUscita", "", "st", None, senza), ("NastroPulito – con FtcUscita", "IN_OUT", "ok", "#c0392b", senza)]
 Hh = 60 + 46 * len(rowsdef) + 110
 A(f'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="{Hh}" font-family="Arial" font-size="13">')
 A('<rect width="100%" height="100%" fill="white"/>')
@@ -106,13 +108,13 @@ for lab, kind, key, c, data in rowsdef:
         pts.append(f"L{X(TE):.1f},{base - 24 if prev else base}")
         A(f'<path d="{" ".join(pts)}" fill="none" stroke="{c}" stroke-width="2"/>')
     y += 46
-    if lab == "NastroOk":
+    if lab == "NastroPulito":
         A(f'<line x1="20" y1="{y - 8}" x2="{X1}" y2="{y - 8}" stroke="#bbb"/>')
-        txt(20, y + 4, "Stessi ingressi, FB con HasFtcUscita = FALSE (tempo fisso dalla chiusura del cancello):", anchor="start", size=11, c="#555"); y += 14
+        txt(20, y + 4, "Stessi ingressi, FB con HasFtcUscita = TRUE (ogni pezzo su FtcUscita riavvia T_Pulizia):", anchor="start", size=11, c="#555"); y += 14
 yb = y
-marks = [(1.0, "Avvio: NastroOk=0", 0), (3.0, "FtcIngresso scende: chiude", 1), (5.0, "Avvio ripetuto: ignorato", 0),
-         (7.8, "ultimo pezzo su FtcUscita", 1), (11.8, "4 s senza pezzi: PULITO", 0), (17.0, "Avvio con FtcIngresso libera: chiude subito", 1),
-         (18.5, "pezzo contro cancello chiuso: ignorato", 0)]
+marks = [(1.0, "Pulisci", 1), (3.0, "FtcIngresso scende: chiude", 0), (5.0, "Pulisci ripetuto: ignorato", 1),
+         (7.0, "4 s: PULITO", 0), (11.0, "ResetPulito: SPORCO", 1), (14.0, "Pulisci, FtcIngresso libera: chiude subito", 0),
+         (22.0, "NastroPulito:=0 da fuori", 1)]
 for t, l, lv in marks:
     yy = yb + 12 + lv * 22
     A(f'<line x1="{X(t):.1f}" y1="60" x2="{X(t):.1f}" y2="{yy - 12}" stroke="#999" stroke-dasharray="4,3"/>')

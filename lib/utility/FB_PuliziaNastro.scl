@@ -1,37 +1,40 @@
 FUNCTION_BLOCK "FB_PuliziaNastro"
 TITLE = Pulizia nastro: svuotamento a tempo con cancello ingresso e uscita aperta
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.1
-//RIPOSO          -> ATTESA_CANCELLO : fronte di salita Avvio
-//PULITO          -> ATTESA_CANCELLO : fronte di salita Avvio
+VERSION : 0.2
+//SPORCO          -> ATTESA_CANCELLO : Pulisci
 //ATTESA_CANCELLO -> SVUOTAMENTO     : FtcIngresso libera (fronte di discesa, o subito se gia' libera)
 //SVUOTAMENTO     -> PULITO          : FtcUscita libera per T_Pulizia (un pezzo su FtcUscita riavvia il tempo)
+//PULITO          -> SPORCO          : ResetPulito, oppure NastroPulito messo a 0 da fuori
+//All'accensione #Stato = 0 = SPORCO: la pulizia serve sempre.
 //Senza FtcUscita (HasFtcUscita = FALSE): T_Pulizia fisso dalla chiusura del cancello.
-//Fotocellule: 1 = pezzo presente. NastroOk: 0 all'avvio della pulizia, 1 a pulizia finita.
+//Fotocellule: 1 = pezzo presente. NastroPulito e' scritto dall'FB: un 1 scritto da fuori viene ignorato.
    VAR_INPUT
-      Avvio : Bool;   // Avvio pulizia (fronte di salita)
+      Pulisci : Bool;   // Avvia la pulizia se il nastro non e' pulito
+      ResetPulito : Bool;   // Nastro non piu' pulito
       FtcIngresso : Bool;   // Fotocellula ingresso (al cancello): 1 = pezzo presente
       FtcUscita : Bool;   // Fotocellula uscita: 1 = pezzo presente
       HasFtcUscita : Bool := FALSE;   // Fotocellula uscita presente (di solito assente)
-      T_Pulizia : Time := T#10S;   // Marcia con FtcUscita libera dopo la chiusura del cancello
+      T_Pulizia : Time := T#10S;   // Marcia dopo la chiusura del cancello (con FtcUscita libera)
    END_VAR
 
    VAR_OUTPUT
       MarciaNastro : Bool;   // Comando motore nastro
       ChiudiCancello : Bool;   // Comando chiusura cancello ingresso
       ApriUscita : Bool;   // Comando apertura uscita
-      NastroOk : Bool;   // Nastro pulito
+   END_VAR
+
+   VAR_IN_OUT
+      NastroPulito : Bool;   // Nastro pulito; messo a 0 da fuori = nastro sporco
    END_VAR
 
    VAR
       Stato : Int;   // Stato pulizia
-      AvvioMem : Bool;   // Avvio al ciclo precedente (fronte)
-      AvvioFronte : Bool;   // Fronte di salita Avvio
       tonPulizia {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
    END_VAR
 
    VAR CONSTANT
-      ST_RIPOSO : Int := 0;
+      ST_SPORCO : Int := 0;
       ST_ATTESA_CANCELLO : Int := 1;
       ST_SVUOTAMENTO : Int := 2;
       ST_PULITO : Int := 3;
@@ -42,14 +45,10 @@ BEGIN
 	// --- Timer
 	#tonPulizia(IN := #Stato = #ST_SVUOTAMENTO AND NOT (#HasFtcUscita AND #FtcUscita), PT := #T_Pulizia);
 
-	// --- Fronte Avvio
-	#AvvioFronte := #Avvio AND NOT #AvvioMem;
-	#AvvioMem := #Avvio;
-
 	// --- Sequenza
 	CASE #Stato OF
-	    #ST_RIPOSO:
-	        IF #AvvioFronte THEN
+	    #ST_SPORCO:
+	        IF #Pulisci THEN
 	            #Stato := #ST_ATTESA_CANCELLO;
 	        END_IF;
 	    #ST_ATTESA_CANCELLO:
@@ -61,17 +60,17 @@ BEGIN
 	            #Stato := #ST_PULITO;
 	        END_IF;
 	    #ST_PULITO:
-	        IF #AvvioFronte THEN
-	            #Stato := #ST_ATTESA_CANCELLO;
+	        IF #ResetPulito OR NOT #NastroPulito THEN
+	            #Stato := #ST_SPORCO;
 	        END_IF;
 	    ELSE
-	        #Stato := #ST_RIPOSO;
+	        #Stato := #ST_SPORCO;
 	END_CASE;
 
 	// --- Uscite
 	#MarciaNastro := #Stato = #ST_ATTESA_CANCELLO OR #Stato = #ST_SVUOTAMENTO;
 	#ApriUscita := #Stato = #ST_ATTESA_CANCELLO OR #Stato = #ST_SVUOTAMENTO;
 	#ChiudiCancello := #Stato = #ST_SVUOTAMENTO;
-	#NastroOk := #Stato = #ST_PULITO;
+	#NastroPulito := #Stato = #ST_PULITO;
 
 END_FUNCTION_BLOCK
