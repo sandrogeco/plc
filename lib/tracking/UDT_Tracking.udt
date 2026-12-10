@@ -1,0 +1,10 @@
+TYPE "UDT_Tracking"
+VERSION : 0.2
+   STRUCT
+      Flaconi : Array[0..63] of "Dati_Flacone";   // Buffer circolare dei flaconi
+      Coda : Int;   // Prossimo record da scrivere (fotocellula ingresso)
+      Testa : Int;   // Record meno recente ancora sul nastro (uscita)
+      Generazione : Int;   // Incrementato a ogni reset buffer: le stazioni si riallineano
+   END_STRUCT;
+
+END_TYPE

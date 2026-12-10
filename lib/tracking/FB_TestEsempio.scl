@@ -1,0 +1,88 @@
+FUNCTION_BLOCK "FB_TestEsempio"
+TITLE = Esempio di FB di processo per FB_TrkStazione (scheletro prova tenuta)
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.2
+//Interfaccia standard per tutti gli FB di processo usati con FB_TrkStazione:
+//  IN Start (= Avvia del wrapper), OUT Busy / Done / Error, IN_OUT Dati : "Dati_Flacone" (= Trk.Flaconi[IdxInCorso]).
+//RIPOSO -> PROVA  : fronte di Start (azzera le pressioni del flacone)
+//PROVA  -> FINE   : T_Prova scaduto, scrive Min_Press_Fine_Prova e esito (buono / scarto)
+//PROVA  -> RIPOSO : Start tolto (prova interrotta, nessun esito)
+//FINE   -> RIPOSO : Start tolto
+//Done = 1 in FINE. Dati viene scritto solo in PROVA e alla transizione PROVA -> FINE.
+//SCHELETRO: la logica di prova (valvole, pressioni, soglie) va adattata alla stazione reale.
+   VAR_INPUT
+      Start : Bool;   // Avvio prova (da FB_TrkStazione.Avvia)
+      Pressione : Int;   // Pressione misurata (valore analogico scalato)
+      PressMin : Int := 0;   // Pressione minima a fine prova per flacone buono
+      T_Prova : Time := T#2S;   // Durata prova
+   END_VAR
+
+   VAR_OUTPUT
+      Busy : Bool;   // Prova in corso
+      Done : Bool;   // Prova terminata, esito scritto in Dati
+      Error : Bool;   // Prova non eseguita (esito non scritto)
+   END_VAR
+
+   VAR_IN_OUT
+      Dati : "Dati_Flacone";   // Flacone in prova (Trk.Flaconi[IdxInCorso])
+   END_VAR
+
+   VAR
+      Stato : Int;   // Stato sequenza
+      StartPrec : Bool;   // Start del ciclo precedente
+      tonProva {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+   END_VAR
+
+   VAR_TEMP
+      FronteStart : Bool;   // Fronte di salita Start
+   END_VAR
+
+   VAR CONSTANT
+      ST_RIPOSO : Int := 0;
+      ST_PROVA : Int := 1;
+      ST_FINE : Int := 2;
+   END_VAR
+
+
+BEGIN
+	// --- Timer
+	#tonProva(IN := #Stato = #ST_PROVA, PT := #T_Prova);
+
+	// --- Fronti
+	#FronteStart := #Start AND NOT #StartPrec;
+	#StartPrec := #Start;
+
+	// --- Sequenza
+	CASE #Stato OF
+	    #ST_RIPOSO:
+	        IF #FronteStart THEN
+	            #Dati.Max_press_ragg := 0;
+	            #Dati.Min_Press_Fine_Prova := 0;
+	            #Stato := #ST_PROVA;
+	        END_IF;
+	    #ST_PROVA:
+	        IF #Pressione > #Dati.Max_press_ragg THEN
+	            #Dati.Max_press_ragg := #Pressione;
+	        END_IF;
+	        IF NOT #Start THEN
+	            #Stato := #ST_RIPOSO;
+	        ELSIF #tonProva.Q THEN
+	            #Dati.Min_Press_Fine_Prova := #Pressione;
+	            #Dati.Flacone_Buono := #Pressione >= #PressMin;
+	            #Dati.Flacone_da_scartare := #Pressione < #PressMin;
+	            #Stato := #ST_FINE;
+	        END_IF;
+	    #ST_FINE:
+	        IF NOT #Start THEN
+	            #Stato := #ST_RIPOSO;
+	        END_IF;
+	    ELSE
+	        #Stato := #ST_RIPOSO;
+	END_CASE;
+
+	// --- Uscite
+	#Busy := #Stato = #ST_PROVA;
+	#Done := #Stato = #ST_FINE;
+	#Error := FALSE;   // Scheletro: nessuna condizione di errore prevista
+
+END_FUNCTION_BLOCK

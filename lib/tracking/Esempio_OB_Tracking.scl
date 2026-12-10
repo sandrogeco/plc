@@ -1,0 +1,54 @@
+// Esempio di chiamata in un OB ciclico (OB1 o OB a tempo, es. OB30 a 2 ms se la cadenza e alta).
+// Ordine: ingresso -> stazioni (wrapper + FB di processo, una coppia per stazione) -> uscita.
+// "Asse_Nastro" = TO_ExternalEncoder, quota in mm senza modulo. Nomi di tag e DB indicativi.
+
+// --- Ingresso
+"DB_TrkIngresso"(Fotocellula := "Fc_Ingresso",
+                 PosNastro := "Asse_Nastro".ActualPosition,
+                 QuotaCattura := 0.0,
+                 HasCattura := FALSE,
+                 ResetBuffer := "Reset_Tracking",
+                 Trk := "DB_Tracking");
+
+// --- Stazione prova 1
+"DB_TrkProva1"(Abil := "Abil_Prova1",
+               Libera := "Prova1_Pronta",
+               Fine := "DB_TestProva1".Done OR "DB_TestProva1".Error,
+               PosNastro := "Asse_Nastro".ActualPosition,
+               Offset := 1200.0,
+               Anticipo := 0.0,
+               Trk := "DB_Tracking");
+"DB_TestProva1"(Start := "DB_TrkProva1".Avvia,
+                Pressione := "Press_Prova1",
+                Dati := "DB_Tracking".Flaconi["DB_TrkProva1".IdxInCorso]);
+
+// --- Stazione prova 2 (stessa coppia, altro Offset)
+"DB_TrkProva2"(Abil := "Abil_Prova2",
+               Libera := "Prova2_Pronta",
+               Fine := "DB_TestProva2".Done OR "DB_TestProva2".Error,
+               PosNastro := "Asse_Nastro".ActualPosition,
+               Offset := 1500.0,
+               Anticipo := 0.0,
+               Trk := "DB_Tracking");
+"DB_TestProva2"(Start := "DB_TrkProva2".Avvia,
+                Pressione := "Press_Prova2",
+                Dati := "DB_Tracking".Flaconi["DB_TrkProva2".IdxInCorso]);
+
+// --- Uscita / scarto
+"DB_TrkUscita"(PosNastro := "Asse_Nastro".ActualPosition,
+               Offset := 2500.0,
+               ScartaNonTestati := TRUE,
+               ResetAllarme := "Reset_Tracking",
+               Trk := "DB_Tracking");
+// es.: "Soffio_Scarto" comandato da "DB_TrkUscita".Scarto (impulso: allungarlo con un TP)
+
+// --- In alternativa a DB_TrkUscita: uscita con pistone di scarto (mai tutte e due sullo stesso buffer)
+// "DB_TrkScarto"(PosNastro := "Asse_Nastro".ActualPosition,
+//                Offset := 2500.0,
+//                Anticipo := 0.0,
+//                ScartaNonTestati := TRUE,
+//                T_Fuori := T#300MS,
+//                T_Rientro := T#300MS,
+//                ResetAllarme := "Reset_Tracking",
+//                Trk := "DB_Tracking");
+// "Pistone_Scarto" := "DB_TrkScarto".Pistone;
