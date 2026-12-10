@@ -60,5 +60,4 @@ Timer → Sequenza (CASE) → Uscite. Nessun timer letto nel proprio IN (Req. 2)
 |---|---|
 | 0.1 | Prima stesura (10/12/2026) |
 | 0.2 | Sporco all'accensione; `Avvio` → `Pulisci` (a livello, solo da SPORCO); `NastroOk` → `NastroPulito` VAR_IN_OUT; nuovo ingresso `ResetPulito`; `HasFtcUscita` default FALSE (10/12/2026) |
-
 | 0.3 | Nuovo stato `ATTESA_STOP` (4 = PULITO): dopo T_Pulizia il nastro si ferma e il cancello si riapre dopo `T_AttesaStopNastro` (10/12/2026) |
