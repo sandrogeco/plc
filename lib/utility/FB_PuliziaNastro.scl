@@ -12,7 +12,7 @@ VERSION : 0.1
       Avvio : Bool;   // Avvio pulizia (fronte di salita)
       FtcIngresso : Bool;   // Fotocellula ingresso (al cancello): 1 = pezzo presente
       FtcUscita : Bool;   // Fotocellula uscita: 1 = pezzo presente
-      HasFtcUscita : Bool := TRUE;   // Fotocellula uscita presente
+      HasFtcUscita : Bool := FALSE;   // Fotocellula uscita presente (di solito assente)
       T_Pulizia : Time := T#10S;   // Marcia con FtcUscita libera dopo la chiusura del cancello
    END_VAR
 

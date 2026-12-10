@@ -9,7 +9,7 @@ Target **Siemens S7-1200**, **SCL**, accesso ottimizzato. Agente: `utility`.
 | IN | `Avvio` | Bool | | Avvio pulizia (fronte di salita) |
 | IN | `FtcIngresso` | Bool | | Fotocellula ingresso (al cancello): 1 = pezzo presente |
 | IN | `FtcUscita` | Bool | | Fotocellula uscita: 1 = pezzo presente |
-| IN | `HasFtcUscita` | Bool | TRUE | Fotocellula uscita presente |
+| IN | `HasFtcUscita` | Bool | FALSE | Fotocellula uscita presente (di solito assente) |
 | IN | `T_Pulizia` | Time | T#10S | Marcia con FtcUscita libera dopo la chiusura del cancello |
 | OUT | `MarciaNastro` | Bool | | Comando motore nastro |
 | OUT | `ChiudiCancello` | Bool | | Comando chiusura cancello ingresso |
@@ -37,12 +37,12 @@ Target **Siemens S7-1200**, **SCL**, accesso ottimizzato. Agente: `utility`.
 - Il cancello si chiude sul fronte di discesa di FtcIngresso, o subito se all'avvio è già libera. Si riapre a fine pulizia.
 - T_Pulizia conta dalla chiusura del cancello, solo con FtcUscita libera: ogni pezzo in uscita riavvia il tempo. Senza FtcUscita (`FtcUscita := FALSE`, `HasFtcUscita := FALSE`) il tempo è fisso.
 - NastroOk vale 0 all'accensione e durante la pulizia, 1 a pulizia finita fino all'avvio successivo.
-- Nessun allarme, nessun ingresso di arresto (vedi punti aperti).
+- Nessun allarme, nessun ingresso di arresto.
 
-## Punti aperti
-1. Ruolo FtcUscita (proposta sopra: riavvia il tempo a ogni pezzo).
-2. Arresto/interruzione pulizia: non previsto. Proposta: ingresso `Arresto` che riporta a RIPOSO con NastroOk = 0.
-3. Nessun allarme (es. cancello che non chiude, FtcIngresso sempre occupata): da aggiungere solo se richiesto.
+## Decisioni di sandro (10/12/2026)
+1. FtcUscita quasi mai presente: `HasFtcUscita` di default FALSE, quindi T_Pulizia fisso dalla chiusura del cancello. Se c'è, ogni pezzo in uscita riavvia il tempo.
+2. Arresto a metà pulizia: non serve.
+3. Nessun allarme.
 
 ## Struttura del codice (Req. 1)
 Timer → Fronte Avvio → Sequenza (CASE) → Uscite. Nessun timer letto nel proprio IN (Req. 2). Vedi [`standard/requisiti_programmazione.md`](../../standard/requisiti_programmazione.md).
