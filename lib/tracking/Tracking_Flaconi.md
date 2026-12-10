@@ -68,6 +68,7 @@ Il buffer richiede l'accesso ad array con indice variabile (`Trk.Flaconi[#Idx]`)
 | IN | `PosNastro` | LReal | | Quota attuale nastro [mm] |
 | IN | `Offset` | LReal | | Distanza fotocellula → stazione [mm] |
 | IN | `Anticipo` | LReal | 0.0 | Anticipo di presa [mm] (latenza di avvio) |
+| IN | `T_Avvio` | Time | T#200MS | Tempo concesso alla stazione per passare a non `Libera` dopo `Avvia` |
 | OUT | `Avvia` | Bool | | Start all'FB di processo, tenuto fino a fine prova (`Fine` o ritorno di `Libera`) |
 | OUT | `IdxInCorso` | Int | | Indice del flacone in lavorazione |
 | OUT | `Occupata` | Bool | | Stazione con un flacone in lavorazione |
@@ -78,7 +79,7 @@ Il buffer richiede l'accesso ad array con indice variabile (`Trk.Flaconi[#Idx]`)
 | Valore | Costante | Significato | Avvia / Occupata |
 |---|---|---|---|
 | 0 | `ST_RIPOSO` | Nessun flacone in lavorazione | 0 |
-| 1 | `ST_AVVIO` | Flacone preso, la stazione reale non è ancora partita (`Libera` ancora a 1) | 1 |
+| 1 | `ST_AVVIO` | Flacone preso, si aspetta che la stazione reale parta (max `T_Avvio`) | 1 |
 | 2 | `ST_IN_CORSO` | Stazione reale al lavoro (`Libera` = 0) | 1 |
 
 ### Transizioni
@@ -87,12 +88,12 @@ Il buffer richiede l'accesso ad array con indice variabile (`Trk.Flaconi[#Idx]`)
 |---|---|---|---|
 | RIPOSO | AVVIO | flacone `Idx` davanti, presente, non `InProva`, né buono né scarto, `Abil` e `Libera` | `InProva := TRUE`, `FlaconeInCorso := Idx` |
 | AVVIO | IN_CORSO | `NOT Libera` (la stazione ha preso il lavoro) | |
-| AVVIO | RIPOSO | `Fine` | `InProva := FALSE` |
-| IN_CORSO | RIPOSO | `Fine` oppure `Libera` tornata a 1 | `InProva := FALSE` |
+| AVVIO | RIPOSO | `Fine`, oppure `Libera` ancora a 1 dopo `T_Avvio` | `InProva := FALSE` |
+| IN_CORSO | RIPOSO | `Fine` oppure `Libera` = 1 | `InProva := FALSE` |
 | qualsiasi | RIPOSO | `Trk.Generazione` cambiata (reset buffer) | `Idx := Coda` |
 | valore non previsto | RIPOSO | ramo `ELSE` | |
 
-**Fine prova da `Libera`** (v0.3): dopo che la stazione è partita (`Libera` = 0), il ritorno di `Libera` a 1 vale come fine prova, anche senza `Fine`. Lo stato AVVIO serve a non chiudere subito: al momento della presa `Libera` è ancora a 1. Condizione: l'FB di processo deve aver scritto l'esito prima di tornare libero. Se la stazione non passa mai a non libera, resta valido solo `Fine`.
+**`Libera` forza RIPOSO** (v0.4): con `Libera` = 1 il wrapper torna sempre a RIPOSO, salvo i primi `T_Avvio` dopo la presa (al momento della presa `Libera` è ancora a 1 e la stazione deve avere il tempo di partire). Se la stazione non parte entro `T_Avvio`, il flacone torna libero (`InProva := FALSE`, nessun esito) e una stazione successiva può prenderlo. L'FB di processo deve aver scritto l'esito prima di tornare libero.
 
 `Idx` avanza ogni volta che il flacone `Idx` è davanti, preso o no: un flacone che passa mentre la stazione è occupata va alla stazione successiva.
 
@@ -194,4 +195,4 @@ Uscita con pistone che espelle i flaconi da scartare. Si usa **al posto** di `FB
 |---|---|
 | 0.1 | Prima stesura (04/12/2026) |
 | 0.2 | Errori di import TIA: `Fc` → `Fotocellula` (FC è parola chiave), `Reset` → `ResetBuffer` / `ResetAllarme`, tolti apostrofi dai commenti, tolto TITLE dagli UDT, ordine di import nel .md, record = UDT `Dati_Flacone` di sandro (04/12/2026) |
-| 0.3 | `FB_TrkStazione` v0.3: stato AVVIO, fine prova anche dal ritorno di `Libera` (10/12/2026). Aggiunto `FB_TrkUscitaScarto` v0.1, uscita con pistone di scarto; v0.2 con ingresso `Anticipo` (09/12/2026) |
+| 0.3 | `FB_TrkStazione` v0.3: stato AVVIO, fine prova anche dal ritorno di `Libera`; v0.4: `Libera` forza RIPOSO dopo `T_Avvio` (10/12/2026). Aggiunto `FB_TrkUscitaScarto` v0.1, uscita con pistone di scarto; v0.2 con ingresso `Anticipo` (09/12/2026) |

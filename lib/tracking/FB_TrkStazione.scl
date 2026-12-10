@@ -1,24 +1,26 @@
 FUNCTION_BLOCK "FB_TrkStazione"
 TITLE = Tracking flaconi - stazione generica (wrapper)
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.3
+VERSION : 0.4
 //Una istanza per stazione. Non fa la lavorazione: decide quale flacone lavorare e fa lo handshake con FB di processo.
 //Idx scorre i flaconi in ordine di ingresso. Il flacone Idx e davanti quando PosNastro - PosIngresso >= Offset - Anticipo:
 //in quel ciclo Idx avanza sempre; se la stazione e in RIPOSO, abilitata, Libera e il flacone e da provare, lo prende.
 //RIPOSO    -> AVVIO    : flacone davanti, da provare (presente, non InProva, non buono e non scarto), Abil e Libera
 //                        (mette InProva := TRUE e memorizza indice in FlaconeInCorso)
 //AVVIO     -> IN_CORSO : Libera = 0 (la stazione reale ha preso il flacone)
-//AVVIO     -> RIPOSO   : Fine da FB di processo (toglie InProva)
-//IN_CORSO  -> RIPOSO   : Fine da FB di processo, oppure Libera torna a 1 (toglie InProva)
+//AVVIO     -> RIPOSO   : Fine, oppure Libera ancora a 1 dopo T_Avvio (toglie InProva)
+//IN_CORSO  -> RIPOSO   : Fine, oppure Libera = 1 (toglie InProva)
+//Libera = 1 forza sempre il ritorno a RIPOSO, salvo i primi T_Avvio dopo la presa (tempo per la stazione di partire).
 //qualsiasi -> RIPOSO   : reset buffer (Trk.Generazione cambiata), Idx riallineato a Coda
 //Avvia = 1 in AVVIO e IN_CORSO: FB di processo parte sul fronte, scrive esito in Trk.Flaconi[IdxInCorso] e da Fine.
    VAR_INPUT
       Abil : Bool := TRUE;   // Stazione abilitata a prendere flaconi
-      Libera : Bool;   // Stazione reale pronta: il ritorno a 1 dopo la prova vale come fine
+      Libera : Bool;   // Stazione reale pronta: forza il ritorno a RIPOSO (dopo T_Avvio)
       Fine : Bool;   // Fine lavorazione da FB di processo (Done OR Error)
       PosNastro : LReal;   // Quota attuale nastro [mm], crescente senza modulo
       Offset : LReal;   // Distanza fotocellula ingresso -> stazione [mm]
       Anticipo : LReal := 0.0;   // Anticipo di presa sulla quota della stazione [mm]
+      T_Avvio : Time := T#200MS;   // Tempo concesso alla stazione per passare a non Libera dopo Avvia
    END_VAR
 
    VAR_OUTPUT
@@ -36,6 +38,7 @@ VERSION : 0.3
       Idx : Int;   // Prossimo flacone che passa davanti alla stazione
       FlaconeInCorso : Int;   // Indice del flacone preso
       Generazione : Int;   // Ultima Trk.Generazione vista
+      tonAvvio {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
    END_VAR
 
    VAR_TEMP
@@ -52,6 +55,9 @@ VERSION : 0.3
 
 
 BEGIN
+	// --- Timer
+	#tonAvvio(IN := #Stato = #ST_AVVIO, PT := #T_Avvio);
+
 	// --- Riallineamento dopo reset buffer
 	IF #Generazione <> #Trk.Generazione THEN
 	    #Generazione := #Trk.Generazione;
@@ -79,7 +85,7 @@ BEGIN
 	            #Stato := #ST_AVVIO;
 	        END_IF;
 	    #ST_AVVIO:
-	        IF #Fine THEN
+	        IF #Fine OR (#Libera AND #tonAvvio.Q) THEN
 	            #Trk.Flaconi[#FlaconeInCorso].InProva := FALSE;
 	            #Stato := #ST_RIPOSO;
 	        ELSIF NOT #Libera THEN
