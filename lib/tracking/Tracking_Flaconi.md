@@ -68,7 +68,7 @@ Il buffer richiede l'accesso ad array con indice variabile (`Trk.Flaconi[#Idx]`)
 | IN | `PosNastro` | LReal | | Quota attuale nastro [mm] |
 | IN | `Offset` | LReal | | Distanza fotocellula → stazione [mm] |
 | IN | `Anticipo` | LReal | 0.0 | Anticipo di presa [mm] (latenza di avvio) |
-| OUT | `Avvia` | Bool | | Start all'FB di processo, tenuto fino a `Fine` |
+| OUT | `Avvia` | Bool | | Start all'FB di processo, tenuto fino a fine prova (`Fine` o ritorno di `Libera`) |
 | OUT | `IdxInCorso` | Int | | Indice del flacone in lavorazione |
 | OUT | `Occupata` | Bool | | Stazione con un flacone in lavorazione |
 | IN_OUT | `Trk` | UDT_Tracking | | Buffer della linea |
