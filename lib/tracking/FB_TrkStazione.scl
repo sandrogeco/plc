@@ -1,18 +1,20 @@
 FUNCTION_BLOCK "FB_TrkStazione"
 TITLE = Tracking flaconi - stazione generica (wrapper)
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.2
+VERSION : 0.3
 //Una istanza per stazione. Non fa la lavorazione: decide quale flacone lavorare e fa lo handshake con FB di processo.
 //Idx scorre i flaconi in ordine di ingresso. Il flacone Idx e davanti quando PosNastro - PosIngresso >= Offset - Anticipo:
 //in quel ciclo Idx avanza sempre; se la stazione e in RIPOSO, abilitata, Libera e il flacone e da provare, lo prende.
-//RIPOSO    -> IN_CORSO : flacone davanti, da provare (presente, non InProva, non buono e non scarto), Abil e Libera
+//RIPOSO    -> AVVIO    : flacone davanti, da provare (presente, non InProva, non buono e non scarto), Abil e Libera
 //                        (mette InProva := TRUE e memorizza indice in FlaconeInCorso)
-//IN_CORSO  -> RIPOSO   : Fine da FB di processo (toglie InProva)
+//AVVIO     -> IN_CORSO : Libera = 0 (la stazione reale ha preso il flacone)
+//AVVIO     -> RIPOSO   : Fine da FB di processo (toglie InProva)
+//IN_CORSO  -> RIPOSO   : Fine da FB di processo, oppure Libera torna a 1 (toglie InProva)
 //qualsiasi -> RIPOSO   : reset buffer (Trk.Generazione cambiata), Idx riallineato a Coda
-//Avvia = 1 in IN_CORSO: FB di processo parte sul fronte, scrive esito in Trk.Flaconi[IdxInCorso] e da Fine.
+//Avvia = 1 in AVVIO e IN_CORSO: FB di processo parte sul fronte, scrive esito in Trk.Flaconi[IdxInCorso] e da Fine.
    VAR_INPUT
       Abil : Bool := TRUE;   // Stazione abilitata a prendere flaconi
-      Libera : Bool;   // Stazione reale pronta a lavorare un flacone
+      Libera : Bool;   // Stazione reale pronta: il ritorno a 1 dopo la prova vale come fine
       Fine : Bool;   // Fine lavorazione da FB di processo (Done OR Error)
       PosNastro : LReal;   // Quota attuale nastro [mm], crescente senza modulo
       Offset : LReal;   // Distanza fotocellula ingresso -> stazione [mm]
@@ -44,7 +46,8 @@ VERSION : 0.2
    VAR CONSTANT
       N : Int := 64;   // Dimensione buffer (= Array[0..63] in UDT_Tracking)
       ST_RIPOSO : Int := 0;
-      ST_IN_CORSO : Int := 1;
+      ST_AVVIO : Int := 1;
+      ST_IN_CORSO : Int := 2;
    END_VAR
 
 
@@ -73,10 +76,17 @@ BEGIN
 	        IF #Davanti AND #DaProvare AND #Abil AND #Libera THEN
 	            #Trk.Flaconi[#Idx].InProva := TRUE;
 	            #FlaconeInCorso := #Idx;
+	            #Stato := #ST_AVVIO;
+	        END_IF;
+	    #ST_AVVIO:
+	        IF #Fine THEN
+	            #Trk.Flaconi[#FlaconeInCorso].InProva := FALSE;
+	            #Stato := #ST_RIPOSO;
+	        ELSIF NOT #Libera THEN
 	            #Stato := #ST_IN_CORSO;
 	        END_IF;
 	    #ST_IN_CORSO:
-	        IF #Fine THEN
+	        IF #Fine OR #Libera THEN
 	            #Trk.Flaconi[#FlaconeInCorso].InProva := FALSE;
 	            #Stato := #ST_RIPOSO;
 	        END_IF;
@@ -90,8 +100,8 @@ BEGIN
 	END_IF;
 
 	// --- Uscite
-	#Avvia := #Stato = #ST_IN_CORSO;
-	#Occupata := #Stato = #ST_IN_CORSO;
+	#Avvia := #Stato = #ST_AVVIO OR #Stato = #ST_IN_CORSO;
+	#Occupata := #Stato = #ST_AVVIO OR #Stato = #ST_IN_CORSO;
 	#IdxInCorso := #FlaconeInCorso;
 
 END_FUNCTION_BLOCK
