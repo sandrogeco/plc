@@ -1,10 +1,11 @@
 FUNCTION_BLOCK "FB_PuliziaNastro"
 TITLE = Pulizia nastro: svuotamento a tempo con cancello ingresso e uscita aperta
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.2
+VERSION : 0.3
 //SPORCO          -> ATTESA_CANCELLO : Pulisci
 //ATTESA_CANCELLO -> SVUOTAMENTO     : FtcIngresso libera (fronte di discesa, o subito se gia' libera)
-//SVUOTAMENTO     -> PULITO          : FtcUscita libera per T_Pulizia (un pezzo su FtcUscita riavvia il tempo)
+//SVUOTAMENTO     -> ATTESA_STOP     : FtcUscita libera per T_Pulizia (un pezzo su FtcUscita riavvia il tempo)
+//ATTESA_STOP     -> PULITO          : nastro fermo da T_AttesaStopNastro (cancello ancora chiuso)
 //PULITO          -> SPORCO          : ResetPulito, oppure NastroPulito messo a 0 da fuori
 //All'accensione #Stato = 0 = SPORCO: la pulizia serve sempre.
 //Senza FtcUscita (HasFtcUscita = FALSE): T_Pulizia fisso dalla chiusura del cancello.
@@ -16,6 +17,7 @@ VERSION : 0.2
       FtcUscita : Bool;   // Fotocellula uscita: 1 = pezzo presente
       HasFtcUscita : Bool := FALSE;   // Fotocellula uscita presente (di solito assente)
       T_Pulizia : Time := T#10S;   // Marcia dopo la chiusura del cancello (con FtcUscita libera)
+      T_AttesaStopNastro : Time := T#2S;   // Attesa a nastro fermo prima di riaprire il cancello
    END_VAR
 
    VAR_OUTPUT
@@ -31,19 +33,22 @@ VERSION : 0.2
    VAR
       Stato : Int;   // Stato pulizia
       tonPulizia {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      tonAttesaStop {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
    END_VAR
 
    VAR CONSTANT
       ST_SPORCO : Int := 0;
       ST_ATTESA_CANCELLO : Int := 1;
       ST_SVUOTAMENTO : Int := 2;
-      ST_PULITO : Int := 3;
+      ST_ATTESA_STOP : Int := 3;
+      ST_PULITO : Int := 4;
    END_VAR
 
 
 BEGIN
 	// --- Timer
 	#tonPulizia(IN := #Stato = #ST_SVUOTAMENTO AND NOT (#HasFtcUscita AND #FtcUscita), PT := #T_Pulizia);
+	#tonAttesaStop(IN := #Stato = #ST_ATTESA_STOP, PT := #T_AttesaStopNastro);
 
 	// --- Sequenza
 	CASE #Stato OF
@@ -57,6 +62,10 @@ BEGIN
 	        END_IF;
 	    #ST_SVUOTAMENTO:
 	        IF #tonPulizia.Q THEN
+	            #Stato := #ST_ATTESA_STOP;
+	        END_IF;
+	    #ST_ATTESA_STOP:
+	        IF #tonAttesaStop.Q THEN
 	            #Stato := #ST_PULITO;
 	        END_IF;
 	    #ST_PULITO:
@@ -69,8 +78,8 @@ BEGIN
 
 	// --- Uscite
 	#MarciaNastro := #Stato = #ST_ATTESA_CANCELLO OR #Stato = #ST_SVUOTAMENTO;
-	#ApriUscita := #Stato = #ST_ATTESA_CANCELLO OR #Stato = #ST_SVUOTAMENTO;
-	#ChiudiCancello := #Stato = #ST_SVUOTAMENTO;
+	#ApriUscita := #Stato = #ST_ATTESA_CANCELLO OR #Stato = #ST_SVUOTAMENTO OR #Stato = #ST_ATTESA_STOP;
+	#ChiudiCancello := #Stato = #ST_SVUOTAMENTO OR #Stato = #ST_ATTESA_STOP;
 	#NastroPulito := #Stato = #ST_PULITO;
 
 END_FUNCTION_BLOCK
