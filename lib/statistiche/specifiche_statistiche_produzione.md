@@ -60,3 +60,14 @@ Fronti (pezzi, clock, azzera) → Azzeramento → Stato macchina (IF a priorità
 5. **Ritenzione**: i contatori devono sopravvivere allo spegnimento?
 6. **Base tempi**: c'è il byte dei merker di clock abilitato in CPU (bit 1 Hz)? Altrimenti uso un TON da 1 s.
 7. **Indici**: in 0..1 o in %? `TempoCicloTeorico` fisso o da pannello?
+
+## Risposte di sandro (14/12/2026)
+1. Impulsi pezzo come ingressi dell'FB, sempre con fronte di salita interno.
+2. Statistiche: pezzi buoni e scarti, scarti divisi per tipo generico oltre al totale. Niente indici (OEE, disponibilità...), niente storici. Ogni contatore di pezzi ha il suo reset, i tempi cumulati un solo reset.
+3. Marcia, automatico, allarme presente: bit in ingresso.
+4. Azzeramenti: bit in ingresso.
+5. Contatori ritentivi. Base tempi: bit in ingresso (clock 1 Hz).
+6. Indici: non interessano.
+7. In più: velocità macchina in pz/min.
+
+Programmato in `FB_StatisticheProduzione.scl` v0.1: vedi `FB_StatisticheProduzione.md`. Ipotesi da confermare: 4 tipi di scarto; velocità su finestra di 60 s.

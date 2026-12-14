@@ -1,0 +1,209 @@
+FUNCTION_BLOCK "FB_StatisticheProduzione"
+TITLE = Statistiche di produzione: contapezzi, scarti per tipo, tempi per stato, velocita'
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+//Osserva e basta: non comanda nulla, non genera allarmi.
+//Pezzi: ogni ingresso conta sul fronte di salita. ScartiTotali = somma dei fronti di Scarto1..Scarto4.
+//Ogni contatore di pezzi ha il suo reset (a livello). I tempi hanno un unico reset (ResetTempi).
+//Stato macchina, ricalcolato ogni ciclo, priorita' dall'alto:
+//  ALLARME : AllarmePresente
+//  MARCIA  : InMarcia
+//  ATTESA  : Automatico e non in marcia
+//  FERMA   : tutto il resto
+//Tempi [s]: a ogni fronte di Clock1Hz si aggiunge 1 al contatore dello stato attuale.
+//Velocita [pz/min]: pezzi (buoni + scarti) contati in FinestraVelocita secondi, aggiornata a fine finestra.
+//Contatori e tempi ritentivi (VAR RETAIN).
+   VAR_INPUT
+      PezzoBuono : Bool;   // Impulso pezzo buono
+      Scarto1 : Bool;   // Impulso scarto tipo 1
+      Scarto2 : Bool;   // Impulso scarto tipo 2
+      Scarto3 : Bool;   // Impulso scarto tipo 3
+      Scarto4 : Bool;   // Impulso scarto tipo 4
+      ResetBuoni : Bool;   // Azzera PezziBuoni
+      ResetScartiTotali : Bool;   // Azzera ScartiTotali
+      ResetScarto1 : Bool;   // Azzera Scarti1
+      ResetScarto2 : Bool;   // Azzera Scarti2
+      ResetScarto3 : Bool;   // Azzera Scarti3
+      ResetScarto4 : Bool;   // Azzera Scarti4
+      InMarcia : Bool;   // Macchina in produzione
+      Automatico : Bool;   // Macchina in automatico
+      AllarmePresente : Bool;   // Riepilogo allarmi macchina
+      Clock1Hz : Bool;   // Bit 1 Hz dei merker di clock CPU (base tempi)
+      ResetTempi : Bool;   // Azzera tutti i tempi
+      FinestraVelocita : Int := 60;   // Finestra di calcolo velocita' [s]
+   END_VAR
+
+   VAR_OUTPUT
+      PezziBuoni : DInt;   // Pezzi buoni
+      ScartiTotali : DInt;   // Scarti di tutti i tipi
+      Scarti1 : DInt;   // Scarti tipo 1
+      Scarti2 : DInt;   // Scarti tipo 2
+      Scarti3 : DInt;   // Scarti tipo 3
+      Scarti4 : DInt;   // Scarti tipo 4
+      TempoMarcia : DInt;   // [s]
+      TempoAttesa : DInt;   // [s]
+      TempoAllarme : DInt;   // [s]
+      TempoFermo : DInt;   // [s]
+      Velocita : Real;   // Velocita' macchina [pz/min]
+      StatoMacchina : Int;   // 0 FERMA, 1 ATTESA, 2 MARCIA, 3 ALLARME
+   END_VAR
+
+   VAR RETAIN
+      CntBuoni : DInt;   // Contatore pezzi buoni
+      CntScartiTotali : DInt;   // Contatore scarti totali
+      CntScarti1 : DInt;   // Contatore scarti tipo 1
+      CntScarti2 : DInt;   // Contatore scarti tipo 2
+      CntScarti3 : DInt;   // Contatore scarti tipo 3
+      CntScarti4 : DInt;   // Contatore scarti tipo 4
+      SecMarcia : DInt;   // Tempo in marcia [s]
+      SecAttesa : DInt;   // Tempo in attesa [s]
+      SecAllarme : DInt;   // Tempo in allarme [s]
+      SecFermo : DInt;   // Tempo fermo [s]
+   END_VAR
+
+   VAR
+      Stato : Int;   // Stato macchina attuale
+      MemBuono : Bool;   // Memoria fronte PezzoBuono
+      MemScarto1 : Bool;   // Memoria fronte Scarto1
+      MemScarto2 : Bool;   // Memoria fronte Scarto2
+      MemScarto3 : Bool;   // Memoria fronte Scarto3
+      MemScarto4 : Bool;   // Memoria fronte Scarto4
+      MemClock : Bool;   // Memoria fronte Clock1Hz
+      FpBuono : Bool;   // Fronte di salita PezzoBuono
+      FpScarto1 : Bool;   // Fronte di salita Scarto1
+      FpScarto2 : Bool;   // Fronte di salita Scarto2
+      FpScarto3 : Bool;   // Fronte di salita Scarto3
+      FpScarto4 : Bool;   // Fronte di salita Scarto4
+      FpSecondo : Bool;   // Fronte di salita Clock1Hz (un secondo)
+      PezziFinestra : DInt;   // Pezzi contati nella finestra di velocita'
+      SecFinestra : Int;   // Secondi trascorsi nella finestra di velocita'
+      VelocitaCalc : Real;   // Ultima velocita' calcolata [pz/min]
+   END_VAR
+
+   VAR CONSTANT
+      ST_FERMA : Int := 0;
+      ST_ATTESA : Int := 1;
+      ST_MARCIA : Int := 2;
+      ST_ALLARME : Int := 3;
+   END_VAR
+
+
+BEGIN
+	// --- Fronti di salita
+	#FpBuono := #PezzoBuono AND NOT #MemBuono;
+	#MemBuono := #PezzoBuono;
+	#FpScarto1 := #Scarto1 AND NOT #MemScarto1;
+	#MemScarto1 := #Scarto1;
+	#FpScarto2 := #Scarto2 AND NOT #MemScarto2;
+	#MemScarto2 := #Scarto2;
+	#FpScarto3 := #Scarto3 AND NOT #MemScarto3;
+	#MemScarto3 := #Scarto3;
+	#FpScarto4 := #Scarto4 AND NOT #MemScarto4;
+	#MemScarto4 := #Scarto4;
+	#FpSecondo := #Clock1Hz AND NOT #MemClock;
+	#MemClock := #Clock1Hz;
+
+	// --- Reset
+	IF #ResetBuoni THEN
+	    #CntBuoni := 0;
+	END_IF;
+	IF #ResetScartiTotali THEN
+	    #CntScartiTotali := 0;
+	END_IF;
+	IF #ResetScarto1 THEN
+	    #CntScarti1 := 0;
+	END_IF;
+	IF #ResetScarto2 THEN
+	    #CntScarti2 := 0;
+	END_IF;
+	IF #ResetScarto3 THEN
+	    #CntScarti3 := 0;
+	END_IF;
+	IF #ResetScarto4 THEN
+	    #CntScarti4 := 0;
+	END_IF;
+	IF #ResetTempi THEN
+	    #SecMarcia := 0;
+	    #SecAttesa := 0;
+	    #SecAllarme := 0;
+	    #SecFermo := 0;
+	END_IF;
+
+	// --- Stato macchina (priorita' dall'alto)
+	IF #AllarmePresente THEN
+	    #Stato := #ST_ALLARME;
+	ELSIF #InMarcia THEN
+	    #Stato := #ST_MARCIA;
+	ELSIF #Automatico THEN
+	    #Stato := #ST_ATTESA;
+	ELSE
+	    #Stato := #ST_FERMA;
+	END_IF;
+
+	// --- Conteggio pezzi
+	IF #FpBuono THEN
+	    #CntBuoni := #CntBuoni + 1;
+	    #PezziFinestra := #PezziFinestra + 1;
+	END_IF;
+	IF #FpScarto1 THEN
+	    #CntScarti1 := #CntScarti1 + 1;
+	    #CntScartiTotali := #CntScartiTotali + 1;
+	    #PezziFinestra := #PezziFinestra + 1;
+	END_IF;
+	IF #FpScarto2 THEN
+	    #CntScarti2 := #CntScarti2 + 1;
+	    #CntScartiTotali := #CntScartiTotali + 1;
+	    #PezziFinestra := #PezziFinestra + 1;
+	END_IF;
+	IF #FpScarto3 THEN
+	    #CntScarti3 := #CntScarti3 + 1;
+	    #CntScartiTotali := #CntScartiTotali + 1;
+	    #PezziFinestra := #PezziFinestra + 1;
+	END_IF;
+	IF #FpScarto4 THEN
+	    #CntScarti4 := #CntScarti4 + 1;
+	    #CntScartiTotali := #CntScartiTotali + 1;
+	    #PezziFinestra := #PezziFinestra + 1;
+	END_IF;
+
+	// --- Tempi (un secondo al contatore dello stato attuale)
+	IF #FpSecondo THEN
+	    CASE #Stato OF
+	        #ST_MARCIA:
+	            #SecMarcia := #SecMarcia + 1;
+	        #ST_ATTESA:
+	            #SecAttesa := #SecAttesa + 1;
+	        #ST_ALLARME:
+	            #SecAllarme := #SecAllarme + 1;
+	        ELSE
+	            #SecFermo := #SecFermo + 1;
+	    END_CASE;
+	    #SecFinestra := #SecFinestra + 1;
+	END_IF;
+
+	// --- Velocita' (a fine finestra)
+	IF #SecFinestra >= #FinestraVelocita THEN
+	    IF #FinestraVelocita > 0 THEN
+	        #VelocitaCalc := DINT_TO_REAL(#PezziFinestra) * 60.0 / INT_TO_REAL(#FinestraVelocita);
+	    ELSE
+	        #VelocitaCalc := 0.0;
+	    END_IF;
+	    #PezziFinestra := 0;
+	    #SecFinestra := 0;
+	END_IF;
+
+	// --- Uscite
+	#PezziBuoni := #CntBuoni;
+	#ScartiTotali := #CntScartiTotali;
+	#Scarti1 := #CntScarti1;
+	#Scarti2 := #CntScarti2;
+	#Scarti3 := #CntScarti3;
+	#Scarti4 := #CntScarti4;
+	#TempoMarcia := #SecMarcia;
+	#TempoAttesa := #SecAttesa;
+	#TempoAllarme := #SecAllarme;
+	#TempoFermo := #SecFermo;
+	#Velocita := #VelocitaCalc;
+	#StatoMacchina := #Stato;
+
+END_FUNCTION_BLOCK

@@ -46,4 +46,4 @@ Requisiti: `standard/requisiti_programmazione.md` (Req. 1 struttura debuggabile,
 ## FB dell'agente
 | FB | Stato |
 |---|---|
-| `FB_StatisticheProduzione` | specifiche in bozza, domande aperte (14/12/2026) |
+| `FB_StatisticheProduzione` | v0.1 scritto, da collaudare (14/12/2026) |
