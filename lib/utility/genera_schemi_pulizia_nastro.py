@@ -2,7 +2,7 @@ import html, sys
 OUT = sys.argv[1] if len(sys.argv) > 1 else "./"
 COL = {0: "#eee", 1: "#fff3c4", 2: "#bcd7f5", 3: "#f5d0b9", 4: "#b9e3b0"}
 NAME = {0: "SPORCO", 1: "ATTESA_CANCELLO", 2: "SVUOTAMENTO", 3: "ATTESA_STOP", 4: "PULITO"}
-VER = "v0.3"
+VER = "v0.4"
 
 def mk():
     s = []
@@ -27,9 +27,9 @@ line(930, 174, 930, 330); txt(920, 250, "FtcUscita libera per T_Pulizia", anchor
 line(820, 362, 660, 362); txt(740, 352, "T_AttesaStopNastro"); txt(740, 382, "(nastro fermo)", c="#666", size=11)
 line(440, 362, 160, 174); txt(270, 300, "ResetPulito, o NastroPulito", anchor="end"); txt(270, 315, "messo a 0 da fuori", anchor="end")
 info = {0: "tutto a riposo, NastroPulito=0",
-        1: "MarciaNastro=1, ApriUscita=1",
-        2: "MarciaNastro=1, ApriUscita=1, ChiudiCancello=1",
-        3: "ApriUscita=1, ChiudiCancello=1",
+        1: "MarciaNastro=1, ApriUscita=1, PuliziaInCorso=1",
+        2: "MarciaNastro, ApriUscita, ChiudiCancello, PuliziaInCorso=1",
+        3: "ApriUscita=1, ChiudiCancello=1, PuliziaInCorso=1",
         4: "tutto a riposo, NastroPulito=1"}
 for k, (x, y) in B.items():
     A(f'<rect x="{x}" y="{y}" width="{W}" height="{H}" rx="10" fill="{COL[k]}" stroke="#333" stroke-width="1.5"/>')
@@ -73,7 +73,7 @@ def sim(hasOut):
             st = 0
         np_ = st == 4
         if st != 3: ts = 0.0
-        rows.append(dict(t=t, pu=pu, rs=rs, fi=fi, fo=fo, st=st, mn=st in (1, 2), au=st in (1, 2, 3), cc=st in (2, 3), ok=np_))
+        rows.append(dict(t=t, pu=pu, rs=rs, fi=fi, fo=fo, st=st, mn=st in (1, 2), au=st in (1, 2, 3), cc=st in (2, 3), pc=st in (1, 2, 3), ok=np_))
         t = round(t + dt, 6)
     return rows
 con = sim(False); senza = sim(True)
@@ -84,7 +84,7 @@ def X(t): return X0 + t * sc
 s, A = mk()
 rowsdef = [("Pulisci", "IN", "pu", "#1f5fbf", con), ("ResetPulito", "IN", "rs", "#1f5fbf", con), ("FtcIngresso", "IN", "fi", "#1f5fbf", con),
            ("Stato", "", "st", None, con), ("MarciaNastro", "OUT", "mn", "#c0392b", con), ("ApriUscita", "OUT", "au", "#c0392b", con),
-           ("ChiudiCancello", "OUT", "cc", "#c0392b", con), ("NastroPulito", "IN_OUT", "ok", "#c0392b", con),
+           ("ChiudiCancello", "OUT", "cc", "#c0392b", con), ("PuliziaInCorso", "OUT", "pc", "#c0392b", con), ("NastroPulito", "IN_OUT", "ok", "#c0392b", con),
            ("FtcUscita", "IN", "fo", "#1f5fbf", senza), ("Stato – con FtcUscita", "", "st", None, senza), ("NastroPulito – con FtcUscita", "IN_OUT", "ok", "#c0392b", senza)]
 Hh = 60 + 46 * len(rowsdef) + 110
 A(f'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="{Hh}" font-family="Arial" font-size="13">')
