@@ -1,4 +1,4 @@
-# Tracking flaconi su nastro – v0.3
+# Tracking flaconi su nastro – v0.4
 
 Tracking a buffer circolare dei flaconi su un nastro con encoder e fotocellula di ingresso, con più stazioni identiche in parallelo: ogni flacone viene lavorato dalla prima stazione libera che incontra, e all'uscita si ha l'esito.
 Target **Siemens S7-1200 G2**, **SCL**, accesso ottimizzato. Agente: `utility`.
@@ -14,7 +14,8 @@ Target **Siemens S7-1200 G2**, **SCL**, accesso ottimizzato. Agente: `utility`.
 | `FB_TrkStazione.scl` | Wrapper generico di stazione: sceglie il flacone e fa l'handshake con l'FB di processo |
 | `FB_TestEsempio.scl` | Scheletro di FB di processo con l'interfaccia standard |
 | `FB_TrkUscita.scl` | Punto di uscita/scarto: dà l'esito e libera il record |
-| `FB_TrkUscitaScarto.scl` | Uscita con pistone di scarto (in alternativa a `FB_TrkUscita`) |
+| `FB_TrkUscitaScarto.scl` | Uscita con pistone di scarto a distanza (in alternativa a `FB_TrkUscita`) |
+| `FB_TrkUscitaScartoFc.scl` | Uscita con pistone di scarto comandata da fotocellula + ritardo (in alternativa) |
 | `Esempio_OB_Tracking.scl` | Esempio di chiamata nell'OB |
 
 ## Import in TIA (ordine obbligatorio)
@@ -22,7 +23,7 @@ Gli FB usano `"UDT_Tracking"`: se gli UDT non sono già nel progetto e compilati
 1. Verifica che l'UDT `Dati_Flacone` esista e sia compilato (è quello del progetto, non viene fornito).
 2. Sorgenti esterne → aggiungi `UDT_Tracking.udt` (contiene `Array[0..63] of "Dati_Flacone"`) → *Genera blocchi dalla sorgente*.
 3. `DB_Tracking.db` → genera.
-4. `FB_TrkIngresso.scl`, `FB_TrkStazione.scl`, `FB_TrkUscita.scl` o `FB_TrkUscitaScarto.scl`, `FB_TestEsempio.scl` → genera.
+4. `FB_TrkIngresso.scl`, `FB_TrkStazione.scl`, `FB_TrkUscita.scl` o `FB_TrkUscitaScarto.scl` o `FB_TrkUscitaScartoFc.scl`, `FB_TestEsempio.scl` → genera.
 5. Compila (software, solo modifiche). Poi istanze e chiamate come in `Esempio_OB_Tracking.scl` (da copiare nell'OB, non è una sorgente da importare).
 
 ## Principio
@@ -180,6 +181,31 @@ Uscita con pistone che espelle i flaconi da scartare. Si usa **al posto** di `FB
 - Ancora `InProva`: come `FB_TrkUscita`, `Testa` resta ferma e scatta `AllarmeInProva`.
 - Nessun sensore di fine corsa: le posizioni del pistone sono solo a tempo.
 
+## FB_TrkUscitaScartoFc
+Come `FB_TrkUscitaScarto`, ma il flacone arriva al pistone sul **fronte di salita di una fotocellula** e il pistone parte dopo un **tempo di ritardo**, invece che a distanza dall'ingresso. Non serve la quota del nastro. Si usa **al posto** delle altre uscite (una sola per buffer).
+
+| Tipo | Nome | Tipo dato | Default | Descrizione |
+|---|---|---|---|---|
+| IN | `Fotocellula` | Bool | | Fotocellula di scarto: 1 = flacone |
+| IN | `ScartaNonTestati` | Bool | TRUE | Espelle anche i flaconi né buoni né scarto |
+| IN | `T_Ritardo` | Time | T#100MS | Ritardo tra fronte fotocellula e uscita pistone |
+| IN | `T_Fuori` | Time | T#300MS | Tempo pistone fuori |
+| IN | `T_Rientro` | Time | T#300MS | Tempo di rientro: fine operazione e stazione di nuovo libera |
+| IN | `ResetAllarme` | Bool | | Reset allarmi |
+| OUT | `Pistone`, `Libera`, `Uscito`, `Scartato`, `NonTestato` | Bool | | Come `FB_TrkUscitaScarto` (`Uscito` = fronte fotocellula) |
+| OUT | `AllarmeInProva` | Bool | | Flacone alla fotocellula con prova ancora in corso, fino a reset |
+| OUT | `AllarmeScartoMancato` | Bool | | Flacone da scartare arrivato con stazione non libera (è passato), fino a reset |
+| IN_OUT | `Trk` | UDT_Tracking | | Buffer della linea |
+
+Stati: `ST_RIPOSO` (0, Libera) → `ST_RITARDO` (1, `T_Ritardo`) → `ST_FUORI` (2, Pistone, `T_Fuori`) → `ST_RIENTRO` (3, `T_Rientro`) → RIPOSO.
+
+Al fronte della fotocellula il flacone `Testa` esce sempre dal tracking (`Testa` avanza): la fotocellula vede passare il flacone, non si può aspettare.
+- Da scartare e stazione `Libera`: parte il ritardo, poi il pistone. Stazione non libera (scarto precedente ancora in ritardo, fuori o in rientro): passa, `AllarmeScartoMancato`.
+- Ancora `InProva`: trattato come non testato (scartato se `ScartaNonTestati`) e `AllarmeInProva`. La stazione che lo stava provando scriverà su un record già liberato: innocuo, viene reinizializzato al prossimo ingresso.
+- Buffer vuoto (flacone non registrato all'ingresso, es. buffer pieno o fotocellula d'ingresso mancata): trattato come non testato.
+- Una fotocellula che vede un flacone due volte (es. collo/fondo, flaconi attaccati) sfasa il tracking: va regolata o filtrata.
+- `T_Ritardo + T_Fuori + T_Rientro` deve essere più corto del tempo minimo tra due flaconi da scartare.
+
 ## Vincoli e note
 - **Offset di ogni stazione < Offset uscita**, e il buffer (64) deve contenere tutti i flaconi tra fotocellula e uscita con la cadenza massima, con margine.
 - Ogni FB processa **un flacone per ciclo**: il tempo di ciclo deve essere più corto del tempo tra due flaconi (con cadenze alte chiamare tutto in un OB a tempo).
@@ -196,3 +222,4 @@ Uscita con pistone che espelle i flaconi da scartare. Si usa **al posto** di `FB
 | 0.1 | Prima stesura (04/12/2026) |
 | 0.2 | Errori di import TIA: `Fc` → `Fotocellula` (FC è parola chiave), `Reset` → `ResetBuffer` / `ResetAllarme`, tolti apostrofi dai commenti, tolto TITLE dagli UDT, ordine di import nel .md, record = UDT `Dati_Flacone` di sandro (04/12/2026) |
 | 0.3 | `FB_TrkStazione` v0.3: stato AVVIO, fine prova anche dal ritorno di `Libera`; v0.4: `Libera` forza RIPOSO dopo `T_Avvio` (10/12/2026). Aggiunto `FB_TrkUscitaScarto` v0.1, uscita con pistone di scarto; v0.2 con ingresso `Anticipo` (09/12/2026) |
+| 0.4 | Aggiunto `FB_TrkUscitaScartoFc` v0.1: scarto da fotocellula con ritardo (14/12/2026) |

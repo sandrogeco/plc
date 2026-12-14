@@ -52,3 +52,13 @@
 //                ResetAllarme := "Reset_Tracking",
 //                Trk := "DB_Tracking");
 // "Pistone_Scarto" := "DB_TrkScarto".Pistone;
+
+// --- In alternativa: scarto comandato da fotocellula con ritardo (mai due uscite sullo stesso buffer)
+// "DB_TrkScartoFc"(Fotocellula := "Fc_Scarto",
+//                  ScartaNonTestati := TRUE,
+//                  T_Ritardo := T#100MS,
+//                  T_Fuori := T#300MS,
+//                  T_Rientro := T#300MS,
+//                  ResetAllarme := "Reset_Tracking",
+//                  Trk := "DB_Tracking");
+// "Pistone_Scarto" := "DB_TrkScartoFc".Pistone;
