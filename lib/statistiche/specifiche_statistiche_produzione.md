@@ -71,3 +71,6 @@ Fronti (pezzi, clock, azzera) → Azzeramento → Stato macchina (IF a priorità
 7. In più: velocità macchina in pz/min.
 
 Programmato in `FB_StatisticheProduzione.scl` v0.1: vedi `FB_StatisticheProduzione.md`. Ipotesi da confermare: 4 tipi di scarto; velocità su finestra di 60 s.
+
+## Richiesta v0.2 (sandro, 14/12/2026)
+Ingresso pezzi prodotti al posto dei pezzi buoni; i buoni si ricavano per sottrazione (prodotti − scarti totali).

@@ -1,9 +1,10 @@
 FUNCTION_BLOCK "FB_StatisticheProduzione"
-TITLE = Statistiche di produzione: contapezzi, scarti per tipo, tempi per stato, velocita'
+TITLE = Statistiche di produzione: pezzi prodotti, scarti per tipo, buoni, tempi per stato, velocita'
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.1
+VERSION : 0.2
 //Osserva e basta: non comanda nulla, non genera allarmi.
 //Pezzi: ogni ingresso conta sul fronte di salita. ScartiTotali = somma dei fronti di Scarto1..Scarto4.
+//PezzoProdotto conta tutti i pezzi (anche gli scarti). PezziBuoni = PezziProdotti - ScartiTotali (minimo 0).
 //Ogni contatore di pezzi ha il suo reset (a livello). I tempi hanno un unico reset (ResetTempi).
 //Stato macchina, ricalcolato ogni ciclo, priorita' dall'alto:
 //  ALLARME : AllarmePresente
@@ -11,15 +12,15 @@ VERSION : 0.1
 //  ATTESA  : Automatico e non in marcia
 //  FERMA   : tutto il resto
 //Tempi [s]: a ogni fronte di Clock1Hz si aggiunge 1 al contatore dello stato attuale.
-//Velocita [pz/min]: pezzi (buoni + scarti) contati in FinestraVelocita secondi, aggiornata a fine finestra.
+//Velocita [pz/min]: pezzi prodotti contati in FinestraVelocita secondi, aggiornata a fine finestra.
 //Contatori e tempi ritentivi (VAR RETAIN).
    VAR_INPUT
-      PezzoBuono : Bool;   // Impulso pezzo buono
+      PezzoProdotto : Bool;   // Impulso pezzo prodotto (buono o scarto)
       Scarto1 : Bool;   // Impulso scarto tipo 1
       Scarto2 : Bool;   // Impulso scarto tipo 2
       Scarto3 : Bool;   // Impulso scarto tipo 3
       Scarto4 : Bool;   // Impulso scarto tipo 4
-      ResetBuoni : Bool;   // Azzera PezziBuoni
+      ResetProdotti : Bool;   // Azzera PezziProdotti
       ResetScartiTotali : Bool;   // Azzera ScartiTotali
       ResetScarto1 : Bool;   // Azzera Scarti1
       ResetScarto2 : Bool;   // Azzera Scarti2
@@ -34,7 +35,8 @@ VERSION : 0.1
    END_VAR
 
    VAR_OUTPUT
-      PezziBuoni : DInt;   // Pezzi buoni
+      PezziProdotti : DInt;   // Pezzi prodotti (buoni + scarti)
+      PezziBuoni : DInt;   // PezziProdotti - ScartiTotali (minimo 0)
       ScartiTotali : DInt;   // Scarti di tutti i tipi
       Scarti1 : DInt;   // Scarti tipo 1
       Scarti2 : DInt;   // Scarti tipo 2
@@ -49,7 +51,7 @@ VERSION : 0.1
    END_VAR
 
    VAR RETAIN
-      CntBuoni : DInt;   // Contatore pezzi buoni
+      CntProdotti : DInt;   // Contatore pezzi prodotti
       CntScartiTotali : DInt;   // Contatore scarti totali
       CntScarti1 : DInt;   // Contatore scarti tipo 1
       CntScarti2 : DInt;   // Contatore scarti tipo 2
@@ -63,13 +65,13 @@ VERSION : 0.1
 
    VAR
       Stato : Int;   // Stato macchina attuale
-      MemBuono : Bool;   // Memoria fronte PezzoBuono
+      MemProdotto : Bool;   // Memoria fronte PezzoProdotto
       MemScarto1 : Bool;   // Memoria fronte Scarto1
       MemScarto2 : Bool;   // Memoria fronte Scarto2
       MemScarto3 : Bool;   // Memoria fronte Scarto3
       MemScarto4 : Bool;   // Memoria fronte Scarto4
       MemClock : Bool;   // Memoria fronte Clock1Hz
-      FpBuono : Bool;   // Fronte di salita PezzoBuono
+      FpProdotto : Bool;   // Fronte di salita PezzoProdotto
       FpScarto1 : Bool;   // Fronte di salita Scarto1
       FpScarto2 : Bool;   // Fronte di salita Scarto2
       FpScarto3 : Bool;   // Fronte di salita Scarto3
@@ -90,8 +92,8 @@ VERSION : 0.1
 
 BEGIN
 	// --- Fronti di salita
-	#FpBuono := #PezzoBuono AND NOT #MemBuono;
-	#MemBuono := #PezzoBuono;
+	#FpProdotto := #PezzoProdotto AND NOT #MemProdotto;
+	#MemProdotto := #PezzoProdotto;
 	#FpScarto1 := #Scarto1 AND NOT #MemScarto1;
 	#MemScarto1 := #Scarto1;
 	#FpScarto2 := #Scarto2 AND NOT #MemScarto2;
@@ -104,8 +106,8 @@ BEGIN
 	#MemClock := #Clock1Hz;
 
 	// --- Reset
-	IF #ResetBuoni THEN
-	    #CntBuoni := 0;
+	IF #ResetProdotti THEN
+	    #CntProdotti := 0;
 	END_IF;
 	IF #ResetScartiTotali THEN
 	    #CntScartiTotali := 0;
@@ -141,29 +143,25 @@ BEGIN
 	END_IF;
 
 	// --- Conteggio pezzi
-	IF #FpBuono THEN
-	    #CntBuoni := #CntBuoni + 1;
+	IF #FpProdotto THEN
+	    #CntProdotti := #CntProdotti + 1;
 	    #PezziFinestra := #PezziFinestra + 1;
 	END_IF;
 	IF #FpScarto1 THEN
 	    #CntScarti1 := #CntScarti1 + 1;
 	    #CntScartiTotali := #CntScartiTotali + 1;
-	    #PezziFinestra := #PezziFinestra + 1;
 	END_IF;
 	IF #FpScarto2 THEN
 	    #CntScarti2 := #CntScarti2 + 1;
 	    #CntScartiTotali := #CntScartiTotali + 1;
-	    #PezziFinestra := #PezziFinestra + 1;
 	END_IF;
 	IF #FpScarto3 THEN
 	    #CntScarti3 := #CntScarti3 + 1;
 	    #CntScartiTotali := #CntScartiTotali + 1;
-	    #PezziFinestra := #PezziFinestra + 1;
 	END_IF;
 	IF #FpScarto4 THEN
 	    #CntScarti4 := #CntScarti4 + 1;
 	    #CntScartiTotali := #CntScartiTotali + 1;
-	    #PezziFinestra := #PezziFinestra + 1;
 	END_IF;
 
 	// --- Tempi (un secondo al contatore dello stato attuale)
@@ -193,7 +191,12 @@ BEGIN
 	END_IF;
 
 	// --- Uscite
-	#PezziBuoni := #CntBuoni;
+	#PezziProdotti := #CntProdotti;
+	IF #CntProdotti > #CntScartiTotali THEN
+	    #PezziBuoni := #CntProdotti - #CntScartiTotali;
+	ELSE
+	    #PezziBuoni := 0;
+	END_IF;
 	#ScartiTotali := #CntScartiTotali;
 	#Scarti1 := #CntScarti1;
 	#Scarti2 := #CntScarti2;
