@@ -1,4 +1,4 @@
-# FB_PuliziaNastro – v0.3
+# FB_PuliziaNastro – v0.4
 
 Pulizia di un nastro trasportatore con pezzi da smaltire. All'accensione il nastro è sempre da pulire.
 Con `Pulisci` il nastro parte e l'uscita si apre; il cancello d'ingresso si chiude appena la fotocellula d'ingresso si libera; il nastro va per un tempo impostabile, si ferma, e dopo `T_AttesaStopNastro` il cancello si riapre e `NastroPulito` = 1.
@@ -18,16 +18,17 @@ Target **Siemens S7-1200**, **SCL**, accesso ottimizzato. Agente: `utility`.
 | OUT | `MarciaNastro` | Bool | | Comando motore nastro |
 | OUT | `ChiudiCancello` | Bool | | Comando chiusura cancello ingresso |
 | OUT | `ApriUscita` | Bool | | Comando apertura uscita |
+| OUT | `PuliziaInCorso` | Bool | | Pulizia in corso (da Pulisci a cancello riaperto) |
 | IN_OUT | `NastroPulito` | Bool | | Nastro pulito; messo a 0 da fuori = nastro sporco |
 
 ## Stati (`#Stato`)
-| Valore | Costante | Significato | MarciaNastro | ApriUscita | ChiudiCancello | NastroPulito |
-|---|---|---|---|---|---|---|
-| 0 | `ST_SPORCO` | Da pulire (anche all'accensione) | 0 | 0 | 0 | 0 |
-| 1 | `ST_ATTESA_CANCELLO` | Nastro in marcia, attesa FtcIngresso libera | 1 | 1 | 0 | 0 |
-| 2 | `ST_SVUOTAMENTO` | Cancello chiuso, conta T_Pulizia | 1 | 1 | 1 | 0 |
-| 3 | `ST_ATTESA_STOP` | Nastro fermo, cancello ancora chiuso | 0 | 1 | 1 | 0 |
-| 4 | `ST_PULITO` | Pulizia finita | 0 | 0 | 0 | 1 |
+| Valore | Costante | Significato | MarciaNastro | ApriUscita | ChiudiCancello | PuliziaInCorso | NastroPulito |
+|---|---|---|---|---|---|---|---|
+| 0 | `ST_SPORCO` | Da pulire (anche all'accensione) | 0 | 0 | 0 | 0 | 0 |
+| 1 | `ST_ATTESA_CANCELLO` | Nastro in marcia, attesa FtcIngresso libera | 1 | 1 | 0 | 1 | 0 |
+| 2 | `ST_SVUOTAMENTO` | Cancello chiuso, conta T_Pulizia | 1 | 1 | 1 | 1 | 0 |
+| 3 | `ST_ATTESA_STOP` | Nastro fermo, cancello ancora chiuso | 0 | 1 | 1 | 1 | 0 |
+| 4 | `ST_PULITO` | Pulizia finita | 0 | 0 | 0 | 0 | 1 |
 
 ## Transizioni
 | Da | A | Condizione |
@@ -61,3 +62,4 @@ Timer → Sequenza (CASE) → Uscite. Nessun timer letto nel proprio IN (Req. 2)
 | 0.1 | Prima stesura (10/12/2026) |
 | 0.2 | Sporco all'accensione; `Avvio` → `Pulisci` (a livello, solo da SPORCO); `NastroOk` → `NastroPulito` VAR_IN_OUT; nuovo ingresso `ResetPulito`; `HasFtcUscita` default FALSE (10/12/2026) |
 | 0.3 | Nuovo stato `ATTESA_STOP` (4 = PULITO): dopo T_Pulizia il nastro si ferma e il cancello si riapre dopo `T_AttesaStopNastro` (10/12/2026) |
+| 0.4 | Nuova uscita `PuliziaInCorso` = stati ATTESA_CANCELLO, SVUOTAMENTO, ATTESA_STOP (14/12/2026) |

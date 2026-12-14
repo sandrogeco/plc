@@ -1,7 +1,7 @@
 FUNCTION_BLOCK "FB_PuliziaNastro"
 TITLE = Pulizia nastro: svuotamento a tempo con cancello ingresso e uscita aperta
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.3
+VERSION : 0.4
 //SPORCO          -> ATTESA_CANCELLO : Pulisci
 //ATTESA_CANCELLO -> SVUOTAMENTO     : FtcIngresso libera (fronte di discesa, o subito se gia' libera)
 //SVUOTAMENTO     -> ATTESA_STOP     : FtcUscita libera per T_Pulizia (un pezzo su FtcUscita riavvia il tempo)
@@ -24,6 +24,7 @@ VERSION : 0.3
       MarciaNastro : Bool;   // Comando motore nastro
       ChiudiCancello : Bool;   // Comando chiusura cancello ingresso
       ApriUscita : Bool;   // Comando apertura uscita
+      PuliziaInCorso : Bool;   // Pulizia in corso (da Pulisci a cancello riaperto)
    END_VAR
 
    VAR_IN_OUT
@@ -80,6 +81,7 @@ BEGIN
 	#MarciaNastro := #Stato = #ST_ATTESA_CANCELLO OR #Stato = #ST_SVUOTAMENTO;
 	#ApriUscita := #Stato = #ST_ATTESA_CANCELLO OR #Stato = #ST_SVUOTAMENTO OR #Stato = #ST_ATTESA_STOP;
 	#ChiudiCancello := #Stato = #ST_SVUOTAMENTO OR #Stato = #ST_ATTESA_STOP;
+	#PuliziaInCorso := #Stato = #ST_ATTESA_CANCELLO OR #Stato = #ST_SVUOTAMENTO OR #Stato = #ST_ATTESA_STOP;
 	#NastroPulito := #Stato = #ST_PULITO;
 
 END_FUNCTION_BLOCK
