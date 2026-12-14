@@ -1,4 +1,4 @@
-# Tracking flaconi su nastro – v0.4
+# Tracking flaconi su nastro – v0.5
 
 Tracking a buffer circolare dei flaconi su un nastro con encoder e fotocellula di ingresso, con più stazioni identiche in parallelo: ogni flacone viene lavorato dalla prima stazione libera che incontra, e all'uscita si ha l'esito.
 Target **Siemens S7-1200 G2**, **SCL**, accesso ottimizzato. Agente: `utility`.
@@ -144,6 +144,7 @@ Uscita con pistone che espelle i flaconi da scartare. Si usa **al posto** di `FB
 | Tipo | Nome | Tipo dato | Default | Descrizione |
 |---|---|---|---|---|
 | IN | `PosNastro` | LReal | | Quota attuale nastro [mm] |
+| IN | `Abil` | Bool | TRUE | Scarto abilitato. A 0 il pistone non esce, tutti i flaconi passano e sono registrati buoni (`Flacone_Buono := TRUE`), nessun allarme |
 | IN | `Offset` | LReal | | Distanza fotocellula → pistone [mm] |
 | IN | `Anticipo` | LReal | 0.0 | Correzione attivazione pistone [mm]: > 0 anticipo, < 0 ritardo. Arrivo quando distanza ≥ `Offset - Anticipo` |
 | IN | `ScartaNonTestati` | Bool | TRUE | Espelle anche i flaconi né buoni né scarto |
@@ -180,6 +181,7 @@ Uscita con pistone che espelle i flaconi da scartare. Si usa **al posto** di `FB
 - Buono: passa, il pistone non si muove, anche se non è libero.
 - Ancora `InProva`: come `FB_TrkUscita`, `Testa` resta ferma e scatta `AllarmeInProva`.
 - Nessun sensore di fine corsa: le posizioni del pistone sono solo a tempo.
+- `Abil` = 0: anche un flacone ancora `InProva` passa subito (nessuna attesa), registrato buono. Uno scarto già avviato quando `Abil` va a 0 viene completato.
 
 ## FB_TrkUscitaScartoFc
 Come `FB_TrkUscitaScarto`, ma il flacone arriva al pistone sul **fronte di salita di una fotocellula** e il pistone parte dopo un **tempo di ritardo**, invece che a distanza dall'ingresso. Non serve la quota del nastro. Si usa **al posto** delle altre uscite (una sola per buffer).
@@ -187,6 +189,7 @@ Come `FB_TrkUscitaScarto`, ma il flacone arriva al pistone sul **fronte di salit
 | Tipo | Nome | Tipo dato | Default | Descrizione |
 |---|---|---|---|---|
 | IN | `Fotocellula` | Bool | | Fotocellula di scarto: 1 = flacone |
+| IN | `Abil` | Bool | TRUE | Scarto abilitato. A 0 il pistone non esce, tutti i flaconi passano e sono registrati buoni (`Flacone_Buono := TRUE`), nessun allarme |
 | IN | `ScartaNonTestati` | Bool | TRUE | Espelle anche i flaconi né buoni né scarto |
 | IN | `T_Ritardo` | Time | T#100MS | Ritardo tra fronte fotocellula e uscita pistone |
 | IN | `T_Fuori` | Time | T#300MS | Tempo pistone fuori |
@@ -223,3 +226,4 @@ Al fronte della fotocellula il flacone `Testa` esce sempre dal tracking (`Testa`
 | 0.2 | Errori di import TIA: `Fc` → `Fotocellula` (FC è parola chiave), `Reset` → `ResetBuffer` / `ResetAllarme`, tolti apostrofi dai commenti, tolto TITLE dagli UDT, ordine di import nel .md, record = UDT `Dati_Flacone` di sandro (04/12/2026) |
 | 0.3 | `FB_TrkStazione` v0.3: stato AVVIO, fine prova anche dal ritorno di `Libera`; v0.4: `Libera` forza RIPOSO dopo `T_Avvio` (10/12/2026). Aggiunto `FB_TrkUscitaScarto` v0.1, uscita con pistone di scarto; v0.2 con ingresso `Anticipo` (09/12/2026) |
 | 0.4 | Aggiunto `FB_TrkUscitaScartoFc` v0.1: scarto da fotocellula con ritardo (14/12/2026) |
+| 0.5 | Ingresso `Abil` su `FB_TrkUscitaScarto` v0.3 e `FB_TrkUscitaScartoFc` v0.2 (14/12/2026) |

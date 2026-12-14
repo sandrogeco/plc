@@ -43,7 +43,8 @@
 // es.: "Soffio_Scarto" comandato da "DB_TrkUscita".Scarto (impulso: allungarlo con un TP)
 
 // --- In alternativa a DB_TrkUscita: uscita con pistone di scarto (mai tutte e due sullo stesso buffer)
-// "DB_TrkScarto"(PosNastro := "Asse_Nastro".ActualPosition,
+// "DB_TrkScarto"(Abil := "Abil_Scarto",
+//                PosNastro := "Asse_Nastro".ActualPosition,
 //                Offset := 2500.0,
 //                Anticipo := 0.0,
 //                ScartaNonTestati := TRUE,
@@ -54,7 +55,8 @@
 // "Pistone_Scarto" := "DB_TrkScarto".Pistone;
 
 // --- In alternativa: scarto comandato da fotocellula con ritardo (mai due uscite sullo stesso buffer)
-// "DB_TrkScartoFc"(Fotocellula := "Fc_Scarto",
+// "DB_TrkScartoFc"(Abil := "Abil_Scarto",
+//                  Fotocellula := "Fc_Scarto",
 //                  ScartaNonTestati := TRUE,
 //                  T_Ritardo := T#100MS,
 //                  T_Fuori := T#300MS,
