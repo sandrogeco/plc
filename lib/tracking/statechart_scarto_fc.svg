@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1690" height="436" font-family="Arial" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" width="1690" height="453" font-family="Arial" font-size="13">
 <rect width="100%" height="100%" fill="white"/>
 <defs><marker id="a" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
-<text x="20" y="30" text-anchor="start" fill="#000" font-size="17" font-weight="bold">FB_TrkUscitaScartoFc v0.4 – statechart (arrivo da fotocellula)</text>
+<text x="20" y="30" text-anchor="start" fill="#000" font-size="17" font-weight="bold">FB_TrkUscitaScartoFc v0.5 – statechart (arrivo da fotocellula)</text>
 <line x1="200" y1="145.0" x2="370" y2="145.0" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
 <text x="285.0" y="121.0" text-anchor="middle" fill="#333" font-size="11">fronte fotocellula filtrata</text>
 <text x="285.0" y="135.0" text-anchor="middle" fill="#333" font-size="11">e flacone da scartare</text>
@@ -41,4 +41,5 @@
 <text x="20" y="370" text-anchor="start" fill="#444" font-size="12">Uscite solo in fondo: Pistone = (Stato = FUORI); Libera = (Stato = RIPOSO). Valore non previsto di #Stato: ramo ELSE -&gt; RIPOSO.</text>
 <text x="20" y="387" text-anchor="start" fill="#444" font-size="12">Flacone ancora InProva al fronte: esce lo stesso (e gia passato), trattato come non testato, AllarmeInProva.</text>
 <text x="20" y="404" text-anchor="start" fill="#444" font-size="12">Fronte con buffer vuoto (flacone non registrato all&#x27;ingresso): trattato come non testato.</text>
+<text x="20" y="421" text-anchor="start" fill="#444" font-size="12">AllarmeScartoMancato: ancora in ATTESA dopo T_Mancato (fotocellula non si libera, flacone non espulso), fino a ResetAllarme.</text>
 </svg>

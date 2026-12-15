@@ -63,6 +63,7 @@
 //                  T_Rientro := T#300MS,
 //                  T_Filtro := T#20MS,
 //                  T_Libera := T#200MS,
+//                  T_Mancato := T#1S,
 //                  ResetAllarme := "Reset_Tracking",
 //                  Trk := "DB_Tracking");
 // "Pistone_Scarto" := "DB_TrkScartoFc".Pistone;

@@ -1,7 +1,7 @@
 FUNCTION_BLOCK "FB_TrkUscitaScartoFc"
 TITLE = Tracking flaconi - uscita con pistone di scarto comandata da fotocellula
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.4
+VERSION : 0.5
 //Come FB_TrkUscitaScarto, ma il flacone Testa arriva sul fronte di salita della fotocellula di scarto (non a distanza).
 //Fotocellula filtrata: deve restare occupata per T_Filtro prima che il fronte venga considerato.
 //Unica istanza per linea, al posto di FB_TrkUscita / FB_TrkUscitaScarto. Unico FB che fa avanzare Trk.Testa.
@@ -18,6 +18,7 @@ VERSION : 0.4
 //FUORI   -> RIENTRO : T_Fuori scaduto (pistone comandato fuori)
 //RIENTRO -> ATTESA  : T_Rientro scaduto (pistone rientrato)
 //ATTESA  -> RIPOSO  : fotocellula libera per T_Libera (fine scarto, stazione di nuovo Libera)
+//AllarmeScartoMancato: ancora in ATTESA dopo T_Mancato (fotocellula non si libera: flacone non espulso), fino a ResetAllarme.
    VAR_INPUT
       Abil : Bool := TRUE;   // Scarto abilitato. Disabilitato: tutti i flaconi passano e sono contati buoni
       Fotocellula : Bool;   // Fotocellula di scarto: 1 = flacone presente
@@ -27,6 +28,7 @@ VERSION : 0.4
       T_Rientro : Time := T#300MS;   // Tempo di rientro pistone
       T_Filtro : Time := T#20MS;   // Filtro fotocellula: occupata per questo tempo = flacone
       T_Libera : Time := T#200MS;   // Fotocellula libera per questo tempo dopo il rientro = scarto finito
+      T_Mancato : Time := T#1S;   // Max tempo in ATTESA: oltre = flacone non espulso (deve essere > T_Libera)
       ResetAllarme : Bool;   // Reset allarmi
    END_VAR
 
@@ -37,6 +39,7 @@ VERSION : 0.4
       Scartato : Bool;   // Con Uscito: flacone da espellere, scarto avviato
       NonTestato : Bool;   // Con Uscito: flacone non buono e non scarto (o non registrato, o ancora in prova)
       AllarmeInProva : Bool;   // Flacone arrivato alla fotocellula con prova ancora in corso
+      AllarmeScartoMancato : Bool;   // Flacone non espulso: fotocellula non libera entro T_Mancato dal rientro
    END_VAR
 
    VAR_IN_OUT
@@ -51,6 +54,7 @@ VERSION : 0.4
       tonRientro {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
       tonFiltro {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
       tonLibera {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      tonMancato {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
    END_VAR
 
    VAR_TEMP
@@ -78,6 +82,7 @@ BEGIN
 	#tonRientro(IN := #Stato = #ST_RIENTRO, PT := #T_Rientro);
 	#tonFiltro(IN := #Fotocellula, PT := #T_Filtro);
 	#tonLibera(IN := #Stato = #ST_ATTESA AND NOT #Fotocellula, PT := #T_Libera);
+	#tonMancato(IN := #Stato = #ST_ATTESA, PT := #T_Mancato);
 
 	// --- Fronti
 	#Fronte := #tonFiltro.Q AND NOT #FcFiltrataPrec AND #Stato = #ST_RIPOSO;
@@ -110,9 +115,13 @@ BEGIN
 	// --- Allarmi
 	IF #ResetAllarme THEN
 	    #AllarmeInProva := FALSE;
+	    #AllarmeScartoMancato := FALSE;
 	END_IF;
 	IF #InProva THEN
 	    #AllarmeInProva := TRUE;
+	END_IF;
+	IF #tonMancato.Q THEN
+	    #AllarmeScartoMancato := TRUE;
 	END_IF;
 
 	// --- Sequenza pistone
