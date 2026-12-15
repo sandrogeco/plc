@@ -199,7 +199,6 @@ Come `FB_TrkUscitaScarto`, ma il flacone arriva al pistone sul **fronte di salit
 | IN | `ResetAllarme` | Bool | | Reset allarmi |
 | OUT | `Pistone`, `Libera`, `Uscito`, `Scartato`, `NonTestato` | Bool | | Come `FB_TrkUscitaScarto` (`Uscito` = fronte fotocellula) |
 | OUT | `AllarmeInProva` | Bool | | Flacone alla fotocellula con prova ancora in corso, fino a reset |
-| OUT | `AllarmeScartoMancato` | Bool | | Flacone da scartare arrivato con stazione non libera (è passato), fino a reset |
 | IN_OUT | `Trk` | UDT_Tracking | | Buffer della linea |
 
 Stati: `ST_RIPOSO` (0, Libera) → `ST_RITARDO` (1, `T_Ritardo`) → `ST_FUORI` (2, Pistone, `T_Fuori`) → `ST_RIENTRO` (3, `T_Rientro`) → `ST_ATTESA` (4, fotocellula libera per `T_Libera`) → RIPOSO.
@@ -207,7 +206,9 @@ Stati: `ST_RIPOSO` (0, Libera) → `ST_RITARDO` (1, `T_Ritardo`) → `ST_FUORI` 
 Il ritardo `T_Ritardo` parte dal fronte filtrato, cioè `T_Filtro` dopo l'arrivo reale del flacone.
 
 Al fronte della fotocellula il flacone `Testa` esce sempre dal tracking (`Testa` avanza): la fotocellula vede passare il flacone, non si può aspettare.
-- Da scartare e stazione `Libera`: parte il ritardo, poi il pistone. Stazione non libera (scarto precedente ancora in ritardo, fuori o in rientro): passa, `AllarmeScartoMancato`.
+- **La fotocellula conta solo in RIPOSO** (v0.4). Durante lo scarto (RITARDO … ATTESA) è ignorata: vede il flacone spinto o il pistone e, prima, li contava come un flacone in più, facendo avanzare `Testa` per errore (sfasamento del tracking). Lo scarto finisce solo con la fotocellula libera per `T_Libera`, quindi al ritorno in RIPOSO il flacone scartato è già sparito. Niente più `AllarmeScartoMancato`.
+- Conseguenza: un flacone che passa davanti alla fotocellula mentre è in corso uno scarto non viene contato. La distanza tra flaconi deve coprire tutto lo scarto.
+- Da scartare: parte il ritardo, poi il pistone.
 - Ancora `InProva`: trattato come non testato (scartato se `ScartaNonTestati`) e `AllarmeInProva`. La stazione che lo stava provando scriverà su un record già liberato: innocuo, viene reinizializzato al prossimo ingresso.
 - Buffer vuoto (flacone non registrato all'ingresso, es. buffer pieno o fotocellula d'ingresso mancata): trattato come non testato.
 - Una fotocellula che vede un flacone due volte (es. collo/fondo, flaconi attaccati) sfasa il tracking: va regolata o filtrata.
@@ -236,4 +237,4 @@ Al fronte della fotocellula il flacone `Testa` esce sempre dal tracking (`Testa`
 | 0.3 | `FB_TrkStazione` v0.3: stato AVVIO, fine prova anche dal ritorno di `Libera`; v0.4: `Libera` forza RIPOSO dopo `T_Avvio` (10/12/2026). Aggiunto `FB_TrkUscitaScarto` v0.1, uscita con pistone di scarto; v0.2 con ingresso `Anticipo` (09/12/2026) |
 | 0.4 | Aggiunto `FB_TrkUscitaScartoFc` v0.1: scarto da fotocellula con ritardo (14/12/2026) |
 | 0.5 | Ingresso `Abil` su `FB_TrkUscitaScarto` v0.3 e `FB_TrkUscitaScartoFc` v0.2 (14/12/2026) |
-| 0.6 | `FB_TrkUscitaScartoFc` v0.3: filtro fotocellula `T_Filtro`, fine scarto con fotocellula libera per `T_Libera` dopo il rientro (15/12/2026) |
+| 0.6 | `FB_TrkUscitaScartoFc` v0.4: fotocellula contata solo in RIPOSO, tolto `AllarmeScartoMancato` (15/12/2026). v0.3: filtro fotocellula `T_Filtro`, fine scarto con fotocellula libera per `T_Libera` dopo il rientro (15/12/2026) |

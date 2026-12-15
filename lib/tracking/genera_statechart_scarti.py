@@ -43,10 +43,11 @@ chart("statechart_scarto.svg","FB_TrkUscitaScarto v0.3 – statechart (arrivo a 
  ["Arrivo del flacone Testa: PosNastro - PosIngresso >= Offset - Anticipo (Anticipo > 0 prima, < 0 dopo)."]+common+
  ["Flacone ancora InProva all'arrivo: Testa resta ferma (anche i successivi aspettano), AllarmeInProva; esce quando la prova finisce."])
 
-chart("statechart_scarto_fc.svg","FB_TrkUscitaScartoFc v0.3 – statechart (arrivo da fotocellula)",
+chart("statechart_scarto_fc.svg","FB_TrkUscitaScartoFc v0.4 – statechart (arrivo da fotocellula)",
  [("RIPOSO","Libera = 1"),("RITARDO",""),("FUORI","Pistone = 1"),("RIENTRO",""),("ATTESA","")],
- [["fronte fotocellula filtrata","flacone da scartare","e stazione Libera"],["T_Ritardo"],["T_Fuori"],["T_Rientro"]],
+ [["fronte fotocellula filtrata","e flacone da scartare"],["T_Ritardo"],["T_Fuori"],["T_Rientro"]],
  "fotocellula libera per T_Libera (fine scarto, Libera = 1)",
- ["Arrivo del flacone Testa: fronte di salita della fotocellula dopo il filtro (occupata per T_Filtro)."]+common+
+ ["Arrivo del flacone Testa: fronte di salita della fotocellula dopo il filtro (occupata per T_Filtro), contato SOLO in RIPOSO.",
+  "Da RITARDO ad ATTESA la fotocellula e ignorata (vede il flacone spinto o il pistone); lo scarto finisce con fotocellula libera per T_Libera."]+[c for c in common if not c.startswith("Da scartare con stazione")]+
  ["Flacone ancora InProva al fronte: esce lo stesso (e gia passato), trattato come non testato, AllarmeInProva.",
   "Fronte con buffer vuoto (flacone non registrato all'ingresso): trattato come non testato."])

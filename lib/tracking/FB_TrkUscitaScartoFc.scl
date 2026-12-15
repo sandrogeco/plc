@@ -1,13 +1,14 @@
 FUNCTION_BLOCK "FB_TrkUscitaScartoFc"
 TITLE = Tracking flaconi - uscita con pistone di scarto comandata da fotocellula
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.3
+VERSION : 0.4
 //Come FB_TrkUscitaScarto, ma il flacone Testa arriva sul fronte di salita della fotocellula di scarto (non a distanza).
 //Fotocellula filtrata: deve restare occupata per T_Filtro prima che il fronte venga considerato.
 //Unica istanza per linea, al posto di FB_TrkUscita / FB_TrkUscitaScarto. Unico FB che fa avanzare Trk.Testa.
+//La fotocellula conta solo in RIPOSO: durante lo scarto (RITARDO..ATTESA) e ignorata, perche vede
+//il flacone spinto o il pistone stesso. Lo scarto finisce con la fotocellula libera per T_Libera.
 //Fronte fotocellula: il flacone Testa esce dal tracking (record liberato, Testa avanza, NumFlaconi scende).
-//  Da scartare (scarto, o non testato con ScartaNonTestati): se la stazione e Libera parte il ritardo, poi il pistone,
-//  altrimenti passa e scatta AllarmeScartoMancato.
+//  Da scartare (scarto, o non testato con ScartaNonTestati): parte il ritardo, poi il pistone.
 //  Buono (o non testato senza ScartaNonTestati): passa, il pistone non si muove.
 //  Ancora InProva: esce lo stesso (il flacone e passato), trattato come non testato, AllarmeInProva.
 //  Buffer vuoto (flacone non registrato): trattato come non testato.
@@ -36,7 +37,6 @@ VERSION : 0.3
       Scartato : Bool;   // Con Uscito: flacone da espellere, scarto avviato
       NonTestato : Bool;   // Con Uscito: flacone non buono e non scarto (o non registrato, o ancora in prova)
       AllarmeInProva : Bool;   // Flacone arrivato alla fotocellula con prova ancora in corso
-      AllarmeScartoMancato : Bool;   // Flacone da scartare arrivato con stazione non libera
    END_VAR
 
    VAR_IN_OUT
@@ -59,7 +59,6 @@ VERSION : 0.3
       InProva : Bool;   // Flacone Testa ancora in prova
       EsNonTestato : Bool;   // Flacone non testato
       DaScartare : Bool;   // Flacone da scartare
-      Espelli : Bool;   // Scarto avviato ora (stazione libera)
    END_VAR
 
    VAR CONSTANT
@@ -81,7 +80,7 @@ BEGIN
 	#tonLibera(IN := #Stato = #ST_ATTESA AND NOT #Fotocellula, PT := #T_Libera);
 
 	// --- Fronti
-	#Fronte := #tonFiltro.Q AND NOT #FcFiltrataPrec;
+	#Fronte := #tonFiltro.Q AND NOT #FcFiltrataPrec AND #Stato = #ST_RIPOSO;
 	#FcFiltrataPrec := #tonFiltro.Q;
 
 	// --- Esito, aggiornamento record e avanzamento Testa
@@ -107,24 +106,19 @@ BEGIN
 	    #EsNonTestato := #Abil;
 	    #DaScartare := #Abil AND #ScartaNonTestati;
 	END_IF;
-	#Espelli := #DaScartare AND #Stato = #ST_RIPOSO;
 
 	// --- Allarmi
 	IF #ResetAllarme THEN
 	    #AllarmeInProva := FALSE;
-	    #AllarmeScartoMancato := FALSE;
 	END_IF;
 	IF #InProva THEN
 	    #AllarmeInProva := TRUE;
-	END_IF;
-	IF #DaScartare AND NOT #Espelli THEN
-	    #AllarmeScartoMancato := TRUE;
 	END_IF;
 
 	// --- Sequenza pistone
 	CASE #Stato OF
 	    #ST_RIPOSO:
-	        IF #Espelli THEN
+	        IF #DaScartare THEN
 	            #Stato := #ST_RITARDO;
 	        END_IF;
 	    #ST_RITARDO:
@@ -151,7 +145,7 @@ BEGIN
 	#Pistone := #Stato = #ST_FUORI;
 	#Libera := #Stato = #ST_RIPOSO;
 	#Uscito := #Fronte;
-	#Scartato := #Espelli;
+	#Scartato := #DaScartare;
 	#NonTestato := #EsNonTestato;
 
 END_FUNCTION_BLOCK
