@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="419" font-family="Arial" font-size="13">
+<rect width="100%" height="100%" fill="white"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<text x="20" y="30" text-anchor="start" fill="#000" font-size="17" font-weight="bold">FB_TrkUscitaScarto v0.3 – statechart (arrivo a distanza)</text>
+<line x1="200" y1="145.0" x2="370" y2="145.0" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="285.0" y="107.0" text-anchor="middle" fill="#333" font-size="11">flacone da scartare arrivato:</text>
+<text x="285.0" y="121.0" text-anchor="middle" fill="#333" font-size="11">distanza &gt;= Offset - Anticipo</text>
+<text x="285.0" y="135.0" text-anchor="middle" fill="#333" font-size="11">e stazione Libera</text>
+<line x1="530" y1="145.0" x2="700" y2="145.0" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="615.0" y="135.0" text-anchor="middle" fill="#333" font-size="11">T_Fuori</text>
+<path d="M780.0,180 L780.0,240 L120.0,240 L120.0,180" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="450.0" y="232" text-anchor="middle" fill="#333" font-size="12">T_Rientro (fine scarto, Libera = 1)</text>
+<rect x="40" y="110" width="160" height="70" rx="10" fill="#eee" stroke="#333" stroke-width="1.5"/>
+<text x="120.0" y="138" text-anchor="middle" fill="#000" font-size="13" font-weight="bold">RIPOSO</text>
+<text x="120.0" y="156" text-anchor="middle" fill="#555" font-size="11">#Stato = 0</text>
+<text x="120.0" y="172" text-anchor="middle" fill="#555" font-size="11">Libera = 1</text>
+<rect x="370" y="110" width="160" height="70" rx="10" fill="#fff3c4" stroke="#333" stroke-width="1.5"/>
+<text x="450.0" y="138" text-anchor="middle" fill="#000" font-size="13" font-weight="bold">FUORI</text>
+<text x="450.0" y="156" text-anchor="middle" fill="#555" font-size="11">#Stato = 1</text>
+<text x="450.0" y="172" text-anchor="middle" fill="#555" font-size="11">Pistone = 1</text>
+<rect x="700" y="110" width="160" height="70" rx="10" fill="#f5c6c6" stroke="#333" stroke-width="1.5"/>
+<text x="780.0" y="138" text-anchor="middle" fill="#000" font-size="13" font-weight="bold">RIENTRO</text>
+<text x="780.0" y="156" text-anchor="middle" fill="#555" font-size="11">#Stato = 2</text>
+<text x="780.0" y="172" text-anchor="middle" fill="#555" font-size="11"></text>
+<text x="20" y="285" text-anchor="start" fill="#444" font-size="12">Arrivo del flacone Testa: PosNastro - PosIngresso &gt;= Offset - Anticipo (Anticipo &gt; 0 prima, &lt; 0 dopo).</text>
+<text x="20" y="302" text-anchor="start" fill="#444" font-size="12">Uscita del flacone dal tracking (sempre, a ogni flacone arrivato): Flacone_presente := FALSE, Testa avanza (NumFlaconi scende).</text>
+<text x="20" y="319" text-anchor="start" fill="#444" font-size="12">Da scartare = Flacone_da_scartare OR (non testato AND ScartaNonTestati). Buono: passa, il pistone non si muove.</text>
+<text x="20" y="336" text-anchor="start" fill="#444" font-size="12">Da scartare con stazione non Libera (stato diverso da RIPOSO): il flacone passa, AllarmeScartoMancato fino a ResetAllarme.</text>
+<text x="20" y="353" text-anchor="start" fill="#444" font-size="12">Abil = 0: pistone mai comandato, ogni flacone passa e viene registrato buono (Flacone_Buono := TRUE), nessun allarme. Uno scarto gia avviato viene completato.</text>
+<text x="20" y="370" text-anchor="start" fill="#444" font-size="12">Uscite solo in fondo: Pistone = (Stato = FUORI); Libera = (Stato = RIPOSO). Valore non previsto di #Stato: ramo ELSE -&gt; RIPOSO.</text>
+<text x="20" y="387" text-anchor="start" fill="#444" font-size="12">Flacone ancora InProva all&#x27;arrivo: Testa resta ferma (anche i successivi aspettano), AllarmeInProva; esce quando la prova finisce.</text>
+</svg>

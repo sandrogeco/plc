@@ -222,6 +222,11 @@ Al fronte della fotocellula il flacone `Testa` esce sempre dal tracking (`Testa`
 - Gli impulsi di `FB_TrkUscita` durano un ciclo: per un soffio di scarto allungarli con un TP.
 - Allarmi solo come uscite degli FB: collegamento a DBALL da decidere con l'agente `allarmi`.
 
+## Schemi
+- `statechart_scarto.svg` / `.png` – `FB_TrkUscitaScarto`
+- `statechart_scarto_fc.svg` / `.png` – `FB_TrkUscitaScartoFc`
+- generati da `genera_statechart_scarti.py` (`python3 genera_statechart_scarti.py <cartella_uscita>/`)
+
 ## Registro versioni
 
 | Versione | Modifica |
