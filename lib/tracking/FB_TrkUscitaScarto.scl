@@ -1,7 +1,7 @@
 FUNCTION_BLOCK "FB_TrkUscitaScarto"
 TITLE = Tracking flaconi - uscita con pistone di scarto
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.2
+VERSION : 0.3
 //Unica istanza per linea, a valle di tutte le stazioni, al posto di FB_TrkUscita. Unico FB che fa avanzare Trk.Testa.
 //Il flacone Testa arriva quando PosNastro - PosIngresso >= Offset - Anticipo (Anticipo > 0 prima, < 0 dopo).
 //Arrivato e non InProva: esce dal tracking (record liberato, Testa avanza, NumFlaconi scende).
@@ -9,10 +9,12 @@ VERSION : 0.2
 //  altrimenti passa e scatta AllarmeScartoMancato.
 //  Buono (o non testato senza ScartaNonTestati): passa, il pistone non si muove.
 //Arrivato ma ancora InProva: Testa ferma, AllarmeInProva (come FB_TrkUscita).
+//Abil = 0: il pistone non esce, ogni flacone passa ed e registrato buono (Flacone_Buono := TRUE), nessun allarme.
 //RIPOSO  -> FUORI   : flacone da scartare arrivato
 //FUORI   -> RIENTRO : T_Fuori scaduto (pistone comandato fuori)
 //RIENTRO -> RIPOSO  : T_Rientro scaduto (fine operazione, stazione di nuovo Libera)
    VAR_INPUT
+      Abil : Bool := TRUE;   // Scarto abilitato. Disabilitato: tutti i flaconi passano e sono contati buoni
       PosNastro : LReal;   // Quota attuale nastro [mm], crescente senza modulo
       Offset : LReal;   // Distanza fotocellula ingresso -> pistone di scarto [mm]
       Anticipo : LReal := 0.0;   // Correzione attivazione pistone [mm]: > 0 anticipo, < 0 ritardo
@@ -69,17 +71,23 @@ BEGIN
 	#InProva := FALSE;
 	IF #Trk.Testa <> #Trk.Coda THEN
 	    #Arrivato := #PosNastro - #Trk.Flaconi[#Trk.Testa].PosIngresso >= #Offset - #Anticipo;
-	    #InProva := #Trk.Flaconi[#Trk.Testa].InProva;
+	    #InProva := #Abil AND #Trk.Flaconi[#Trk.Testa].InProva;
 	END_IF;
 	#Esce := #Arrivato AND NOT #InProva;
 
 	// --- Esito, aggiornamento record e avanzamento Testa
 	#EsNonTestato := FALSE;
 	#DaScartare := FALSE;
-	IF #Esce THEN
+	IF #Esce AND #Abil THEN
 	    #EsNonTestato := NOT #Trk.Flaconi[#Trk.Testa].Flacone_Buono AND NOT #Trk.Flaconi[#Trk.Testa].Flacone_da_scartare;
 	    #DaScartare := #Trk.Flaconi[#Trk.Testa].Flacone_da_scartare OR (#EsNonTestato AND #ScartaNonTestati);
 	    #Trk.Flaconi[#Trk.Testa].Flacone_da_scartare := #DaScartare;
+	END_IF;
+	IF #Esce AND NOT #Abil THEN
+	    #Trk.Flaconi[#Trk.Testa].Flacone_Buono := TRUE;
+	    #Trk.Flaconi[#Trk.Testa].Flacone_da_scartare := FALSE;
+	END_IF;
+	IF #Esce THEN
 	    #Trk.Flaconi[#Trk.Testa].Flacone_presente := FALSE;
 	    #Trk.Testa := (#Trk.Testa + 1) MOD #N;
 	END_IF;

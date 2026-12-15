@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1690" height="453" font-family="Arial" font-size="13">
+<rect width="100%" height="100%" fill="white"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<text x="20" y="30" text-anchor="start" fill="#000" font-size="17" font-weight="bold">FB_TrkUscitaScartoFc v0.5 – statechart (arrivo da fotocellula)</text>
+<line x1="200" y1="145.0" x2="370" y2="145.0" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="285.0" y="121.0" text-anchor="middle" fill="#333" font-size="11">fronte fotocellula filtrata</text>
+<text x="285.0" y="135.0" text-anchor="middle" fill="#333" font-size="11">e flacone da scartare</text>
+<line x1="530" y1="145.0" x2="700" y2="145.0" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="615.0" y="135.0" text-anchor="middle" fill="#333" font-size="11">T_Ritardo</text>
+<line x1="860" y1="145.0" x2="1030" y2="145.0" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="945.0" y="135.0" text-anchor="middle" fill="#333" font-size="11">T_Fuori</text>
+<line x1="1190" y1="145.0" x2="1360" y2="145.0" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="1275.0" y="135.0" text-anchor="middle" fill="#333" font-size="11">T_Rientro</text>
+<path d="M1440.0,180 L1440.0,240 L120.0,240 L120.0,180" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="780.0" y="232" text-anchor="middle" fill="#333" font-size="12">fotocellula libera per T_Libera (fine scarto, Libera = 1)</text>
+<rect x="40" y="110" width="160" height="70" rx="10" fill="#eee" stroke="#333" stroke-width="1.5"/>
+<text x="120.0" y="138" text-anchor="middle" fill="#000" font-size="13" font-weight="bold">RIPOSO</text>
+<text x="120.0" y="156" text-anchor="middle" fill="#555" font-size="11">#Stato = 0</text>
+<text x="120.0" y="172" text-anchor="middle" fill="#555" font-size="11">Libera = 1</text>
+<rect x="370" y="110" width="160" height="70" rx="10" fill="#fff3c4" stroke="#333" stroke-width="1.5"/>
+<text x="450.0" y="138" text-anchor="middle" fill="#000" font-size="13" font-weight="bold">RITARDO</text>
+<text x="450.0" y="156" text-anchor="middle" fill="#555" font-size="11">#Stato = 1</text>
+<text x="450.0" y="172" text-anchor="middle" fill="#555" font-size="11"></text>
+<rect x="700" y="110" width="160" height="70" rx="10" fill="#f5c6c6" stroke="#333" stroke-width="1.5"/>
+<text x="780.0" y="138" text-anchor="middle" fill="#000" font-size="13" font-weight="bold">FUORI</text>
+<text x="780.0" y="156" text-anchor="middle" fill="#555" font-size="11">#Stato = 2</text>
+<text x="780.0" y="172" text-anchor="middle" fill="#555" font-size="11">Pistone = 1</text>
+<rect x="1030" y="110" width="160" height="70" rx="10" fill="#bcd7f5" stroke="#333" stroke-width="1.5"/>
+<text x="1110.0" y="138" text-anchor="middle" fill="#000" font-size="13" font-weight="bold">RIENTRO</text>
+<text x="1110.0" y="156" text-anchor="middle" fill="#555" font-size="11">#Stato = 3</text>
+<text x="1110.0" y="172" text-anchor="middle" fill="#555" font-size="11"></text>
+<rect x="1360" y="110" width="160" height="70" rx="10" fill="#b9e3b0" stroke="#333" stroke-width="1.5"/>
+<text x="1440.0" y="138" text-anchor="middle" fill="#000" font-size="13" font-weight="bold">ATTESA</text>
+<text x="1440.0" y="156" text-anchor="middle" fill="#555" font-size="11">#Stato = 4</text>
+<text x="1440.0" y="172" text-anchor="middle" fill="#555" font-size="11"></text>
+<text x="20" y="285" text-anchor="start" fill="#444" font-size="12">Arrivo del flacone Testa: fronte di salita della fotocellula dopo il filtro (occupata per T_Filtro), contato SOLO in RIPOSO.</text>
+<text x="20" y="302" text-anchor="start" fill="#444" font-size="12">Da RITARDO ad ATTESA la fotocellula e ignorata (vede il flacone spinto o il pistone); lo scarto finisce con fotocellula libera per T_Libera.</text>
+<text x="20" y="319" text-anchor="start" fill="#444" font-size="12">Uscita del flacone dal tracking (sempre, a ogni flacone arrivato): Flacone_presente := FALSE, Testa avanza (NumFlaconi scende).</text>
+<text x="20" y="336" text-anchor="start" fill="#444" font-size="12">Da scartare = Flacone_da_scartare OR (non testato AND ScartaNonTestati). Buono: passa, il pistone non si muove.</text>
+<text x="20" y="353" text-anchor="start" fill="#444" font-size="12">Abil = 0: pistone mai comandato, ogni flacone passa e viene registrato buono (Flacone_Buono := TRUE), nessun allarme. Uno scarto gia avviato viene completato.</text>
+<text x="20" y="370" text-anchor="start" fill="#444" font-size="12">Uscite solo in fondo: Pistone = (Stato = FUORI); Libera = (Stato = RIPOSO). Valore non previsto di #Stato: ramo ELSE -&gt; RIPOSO.</text>
+<text x="20" y="387" text-anchor="start" fill="#444" font-size="12">Flacone ancora InProva al fronte: esce lo stesso (e gia passato), trattato come non testato, AllarmeInProva.</text>
+<text x="20" y="404" text-anchor="start" fill="#444" font-size="12">Fronte con buffer vuoto (flacone non registrato all&#x27;ingresso): trattato come non testato.</text>
+<text x="20" y="421" text-anchor="start" fill="#444" font-size="12">AllarmeScartoMancato: ancora in ATTESA dopo T_Mancato (fotocellula non si libera, flacone non espulso), fino a ResetAllarme.</text>
+</svg>
