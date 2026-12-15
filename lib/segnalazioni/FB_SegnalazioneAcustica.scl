@@ -1,0 +1,93 @@
+FUNCTION_BLOCK "FB_SegnalazioneAcustica"
+TITLE = Segnalazione acustica: suono fisso/impulsivo, tacitazione con ripresa a tempo
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+//Priorita': NOT Abilita > Tacita > SuonoFisso > SuonoImpulsivo
+//RIPOSO    -> FISSO     : Abilita AND SuonoFisso
+//RIPOSO    -> IMPULSIVO : Abilita AND SuonoImpulsivo AND NOT SuonoFisso
+//FISSO     -> IMPULSIVO : SuonoFisso finito, SuonoImpulsivo presente
+//IMPULSIVO -> FISSO     : SuonoFisso
+//FISSO / IMPULSIVO -> TACITATA : fronte di salita Tacita
+//TACITATA  -> FISSO / IMPULSIVO : T_Ripresa scaduto e richiesta ancora presente
+//qualsiasi -> RIPOSO    : NOT Abilita, oppure nessuna richiesta
+//In TACITATA nuove richieste e nuovi Tacita non cambiano niente: si aspetta T_Ripresa.
+//Sirena: 1 in FISSO, = Clock in IMPULSIVO, 0 altrimenti.
+   VAR_INPUT
+      Abilita : Bool;   // Abilitazione segnalazione acustica
+      SuonoFisso : Bool;   // Richiesta suono continuo
+      SuonoImpulsivo : Bool;   // Richiesta suono intermittente
+      Clock : Bool;   // Clock per il suono intermittente (dato da fuori)
+      Tacita : Bool;   // Tacitazione (fronte di salita)
+      T_Ripresa : Time := T#60S;   // Tempo dopo il quale la sirena tacitata riprende [s]
+   END_VAR
+
+   VAR_OUTPUT
+      Sirena : Bool;   // Comando sirena/buzzer
+   END_VAR
+
+   VAR
+      Stato : Int;   // Stato segnalazione
+      TacitaOld : Bool;   // Tacita al ciclo precedente (fronte)
+      tonRipresa {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+   END_VAR
+
+   VAR_TEMP
+      FronteTacita : Bool;   // Fronte di salita di Tacita
+      Richiesta : Bool;   // Almeno una richiesta di suono presente
+   END_VAR
+
+   VAR CONSTANT
+      ST_RIPOSO : Int := 0;
+      ST_FISSO : Int := 1;
+      ST_IMPULSIVO : Int := 2;
+      ST_TACITATA : Int := 3;
+   END_VAR
+
+
+BEGIN
+	// --- Fronti / Timer
+	#FronteTacita := #Tacita AND NOT #TacitaOld;
+	#TacitaOld := #Tacita;
+	#Richiesta := #SuonoFisso OR #SuonoImpulsivo;
+	#tonRipresa(IN := #Stato = #ST_TACITATA, PT := #T_Ripresa);
+
+	// --- Sequenza
+	CASE #Stato OF
+	    #ST_RIPOSO:
+	        IF #Abilita AND #SuonoFisso THEN
+	            #Stato := #ST_FISSO;
+	        ELSIF #Abilita AND #SuonoImpulsivo THEN
+	            #Stato := #ST_IMPULSIVO;
+	        END_IF;
+	    #ST_FISSO:
+	        IF NOT #Abilita OR NOT #Richiesta THEN
+	            #Stato := #ST_RIPOSO;
+	        ELSIF #FronteTacita THEN
+	            #Stato := #ST_TACITATA;
+	        ELSIF NOT #SuonoFisso THEN
+	            #Stato := #ST_IMPULSIVO;
+	        END_IF;
+	    #ST_IMPULSIVO:
+	        IF NOT #Abilita OR NOT #Richiesta THEN
+	            #Stato := #ST_RIPOSO;
+	        ELSIF #FronteTacita THEN
+	            #Stato := #ST_TACITATA;
+	        ELSIF #SuonoFisso THEN
+	            #Stato := #ST_FISSO;
+	        END_IF;
+	    #ST_TACITATA:
+	        IF NOT #Abilita OR NOT #Richiesta THEN
+	            #Stato := #ST_RIPOSO;
+	        ELSIF #tonRipresa.Q AND #SuonoFisso THEN
+	            #Stato := #ST_FISSO;
+	        ELSIF #tonRipresa.Q THEN
+	            #Stato := #ST_IMPULSIVO;
+	        END_IF;
+	    ELSE
+	        #Stato := #ST_RIPOSO;
+	END_CASE;
+
+	// --- Uscite
+	#Sirena := #Stato = #ST_FISSO OR (#Stato = #ST_IMPULSIVO AND #Clock);
+
+END_FUNCTION_BLOCK
